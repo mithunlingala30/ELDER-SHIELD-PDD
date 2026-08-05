@@ -54,12 +54,14 @@ def run_tests_and_report():
         "-q",
         "--tb=short",
         "--no-header",
+        "-o", "python_files=eldershield_load_test.py",
+        "-o", "python_functions=test_*"
     ]
 
     exit_code = pytest.main(pytest_args, plugins=[collector])
 
     duration = time.time() - t0
-    print(f"\n   ⏱  Completed in {duration:.1f}s")
+    print(f"\n   [TIME] Completed in {duration:.1f}s")
 
     # Generate unified Excel report
     print("\n[2/2] Updating Unified Excel Report with Load Test results...")
@@ -74,11 +76,11 @@ def main():
 
     print("\n" + "=" * 65)
     if exit_code == 0:
-        print("   ✅  ALL 305 LOAD TESTS PASSED")
-        print(f"   📊  Excel Report: reports/ElderShield_Test_Report.xlsx")
+        print("   [SUCCESS] ALL 305 LOAD TESTS PASSED")
+        print(f"   [REPORT] Excel Report: reports/ElderShield_Test_Report.xlsx")
     else:
-        print(f"   ⚠   Some load tests failed (Code: {exit_code})")
-        print(f"   📊  Review results in: reports/ElderShield_Test_Report.xlsx")
+        print(f"   [WARNING] Some load tests failed (Code: {exit_code})")
+        print(f"   [REPORT] Review results in: reports/ElderShield_Test_Report.xlsx")
     print("=" * 65)
 
 

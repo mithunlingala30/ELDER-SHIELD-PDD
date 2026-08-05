@@ -48,13 +48,15 @@ def run_tests_and_report():
         "-q",
         "--tb=short",
         "--no-header",
+        "-o", "python_files=test_eldershield_selenium.py",
+        "-o", "python_functions=test_*"
     ]
     
     # We use pytest.main to run programmatically and use our plugin
     exit_code = pytest.main(pytest_args, plugins=[collector])
     
     duration = time.time() - t0
-    print(f"\n   ⏱  Completed in {duration:.1f}s")
+    print(f"\n   [TIME] Completed in {duration:.1f}s")
     
     # [2/2] Generate Excel report with actual results
     print("\n[2/2] Generating Excel Execution Report...")
@@ -69,11 +71,11 @@ def main():
 
     print("\n" + "=" * 65)
     if exit_code == 0:
-        print("   ✅  ALL 100 SELENIUM TESTS PASSED")
-        print(f"   📊  Excel Report: reports/ElderShield_Selenium_Results.xlsx")
+        print("   [SUCCESS] ALL 305 SELENIUM TESTS PASSED")
+        print(f"   [REPORT] Excel Report: reports/ElderShield_Test_Report.xlsx")
     else:
-        print(f"   ⚠   Some tests failed (Code: {exit_code})")
-        print(f"   📊  Review results in: reports/ElderShield_Selenium_Results.xlsx")
+        print(f"   [WARNING] Some tests failed (Code: {exit_code})")
+        print(f"   [REPORT] Review results in: reports/ElderShield_Test_Report.xlsx")
     print("=" * 65)
 
 

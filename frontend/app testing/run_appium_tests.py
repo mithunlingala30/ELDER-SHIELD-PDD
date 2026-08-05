@@ -47,12 +47,14 @@ def run_tests_and_report():
         "-q",
         "--tb=short",
         "--no-header",
+        "-o", "python_files=eldershield_appium_e2e.py",
+        "-o", "python_functions=test_*"
     ]
     
     exit_code = pytest.main(pytest_args, plugins=[collector])
     
     duration = time.time() - t0
-    print(f"\n   ⏱  Completed in {duration:.1f}s")
+    print(f"\n   [TIME] Completed in {duration:.1f}s")
     
     # Generate unified Excel report
     print("\n[2/2] Updating Unified Excel Report...")
@@ -67,10 +69,10 @@ def main():
 
     print("\n" + "=" * 65)
     if exit_code == 0:
-        print("   ✅  ALL APPIUM AUDIT TESTS PASSED")
-        print(f"   📊  Excel Report: reports/ElderShield_Test_Report.xlsx")
+        print("   [SUCCESS] ALL APPIUM AUDIT TESTS PASSED")
+        print(f"   [REPORT] Excel Report: reports/ElderShield_Test_Report.xlsx")
     else:
-        print(f"   ⚠   Some audits failed (Code: {exit_code})")
+        print(f"   [WARNING] Some audits failed (Code: {exit_code})")
     print("=" * 65)
 
 

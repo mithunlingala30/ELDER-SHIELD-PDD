@@ -7,8 +7,18 @@ This suite uses a Data-Driven pattern to ensure full coverage of 305 test cases.
 import time
 import pytest
 import os
-from appium_flutter_finder import FlutterFinder, FlutterElement
-from selenium.webdriver.support.ui import WebDriverWait
+
+# Guard imports: appium_flutter_finder may not be installed in CI stub mode
+try:
+    from appium_flutter_finder import FlutterFinder, FlutterElement
+    FLUTTER_FINDER_AVAILABLE = True
+except ImportError:
+    FLUTTER_FINDER_AVAILABLE = False
+
+try:
+    from selenium.webdriver.support.ui import WebDriverWait
+except ImportError:
+    pass
 
 # ──────────────────────────────────────────────────────────────────────────────
 # TEST DATA DEFINITIONS (305 TEST CASES)

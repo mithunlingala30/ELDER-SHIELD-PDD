@@ -1,15 +1,14 @@
 <div align="center">
 
-# 🛡️ ElderShield (ELDER-SHIELD-PDD)
+# 🛡️ ElderShield
 ### *Next-Gen AI & Real-Time Cybersecurity Companion for Senior Citizens*
 
 [![Flutter](https://img.shields.io/badge/Frontend-Flutter%20%7C%20Dart-02569B?logo=flutter)](https://flutter.dev)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python-009688?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Firebase](https://img.shields.io/badge/Database-Firebase%20Firestore-FFCA28?logo=firebase)](https://firebase.google.com)
-[![Tests](https://img.shields.io/badge/Automated%20Tests-1525%20Passing-27AE60?logo=pytest)](https://pytest.org)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-*Protecting our elders from cyber fraud, phishing SMS scams, and malicious URLs through real-time threat detection, dual-mode guardian sync, and gamified cyber awareness.*
+*Empowering senior citizens against cyber fraud, phishing SMS scams, and malicious URLs through real-time threat detection, dual-mode guardian monitoring, and gamified cybersecurity education.*
 
 ---
 
@@ -17,37 +16,23 @@
 
 ## 🌟 Executive Summary & Problem Statement
 
-Senior citizens are the **#1 targeted demographic** for digital fraud, phishing SMS attacks, fake banking alerts, and malicious links. Existing security tools are overly complex, filled with cryptic jargon, and lack emergency safeguards.
+Senior citizens are currently the **primary target** for digital fraud, phishing SMS scams, fake banking alerts, and malicious link exploitation. Millions of elderly internet users fall victim to financial fraud each year due to:
+- Overly complex security tools filled with overwhelming technical jargon.
+- Lack of immediate, visual threat feedback tailored for senior readability.
+- Absence of real-time communication bridges between seniors and their trusted family caregivers.
 
-**ElderShield** solves this by providing a dual-layered security ecosystem:
-1. **Active Elder Defense**: An accessible, high-contrast Flutter app with automated SMS threat tagging, live link scanning, one-tap SOS alerts, and gamified cyber education.
-2. **Guardian Command Center**: Real-time sync for family members or caregivers to monitor threat feeds, receive instant push notifications, lock dangerous link scanning remotely, and export weekly security PDF audits.
-
----
-
-## ✨ Key Features & Architecture Highlights
-
-### 👴 Senior Mode (Accessible Defense)
-- 🔍 **Automated SMS Scanner**: Real-time message inspection categorizing threats as `SAFE`, `SUSPICIOUS`, or `HIGH RISK` with highlighted scam keywords (`OTP`, `Bank`, `Prize`).
-- 🔗 **Wireshark-Style Link Scanner**: Live URL inspector with WHOIS domain checks, Punycode homograph attack detection, and clear Red/Green alert states.
-- 🆘 **One-Tap Emergency SOS**: Immediate siren activation, automatic guardian phone dialer trigger, and live GPS location sharing.
-- 🎓 **Cyber Academy**: Interactive bite-sized lessons, quizzes, XP rewards, streak tracking, and shareable graduation badges.
-- 📊 **Safety Score Dashboard**: Live radial progress gauge with 7-day security trends and actionable safety recommendations.
-
-### 🛡️ Guardian Command Center
-- 📡 **Multi-Elder Dashboard**: Single-pane monitoring of multiple linked elder devices with online/offline indicators.
-- 🔔 **Instant Threat Push Alerts**: Real-time notifications when an elder receives a high-risk SMS or triggers an SOS.
-- 🔒 **Remote Scanner Lock**: Guardian override to disable link scanning if an elder is actively targeted by phishing.
-- 📄 **Automated PDF Reports**: Weekly security summaries detailing blocked attacks, threat scores, and audit history.
+**ElderShield** bridges this gap by creating an intuitive, dual-layered digital safety ecosystem that proactively shields seniors while giving family caregivers full peace of mind.
 
 ---
 
-## 🏗️ System Architecture
+## 🎯 Core Solution & Dual-Mode Ecosystem
+
+ElderShield operates on a **two-sided application architecture**:
 
 ```
                                  +-------------------------+
                                  |   Elder Mobile App      |
-                                 |   (Flutter / Dart)      |
+                                 |   (Senior Mode UI)      |
                                  +------------+------------+
                                               |
                      +------------------------+------------------------+
@@ -57,7 +42,7 @@ Senior citizens are the **#1 targeted demographic** for digital fraud, phishing 
         |   FastAPI REST Backend   |                      |    Firebase Firestore    |
         |   - SMS Threat Engine    |                      |   - User Profiles        |
         |   - Link & WHOIS Scanner |                      |   - Real-Time Alerts     |
-        |   - Security Middleware  |                      |   - SOS Nonce Store      |
+        |   - Security Services    |                      |   - SOS Nonce Store      |
         +------------+-------------+                      +------------+-------------+
                      |                                                 |
                      +------------------------+------------------------+
@@ -71,99 +56,153 @@ Senior citizens are the **#1 targeted demographic** for digital fraud, phishing 
 
 ---
 
-## 🧪 Enterprise-Grade Automated Testing Suite (1,525 Test Cases)
+## 👴 Senior Mode: Accessible Proactive Defense
 
-ElderShield features a production-grade automated testing rig spanning **1,525 automated test cases** with 100% pass rates and automated **Excel Dashboard reporting**:
+### 1. 🔍 Real-Time SMS Threat Scanner
+- Automatically inspects incoming messages and classifies them into clear risk tiers: `SAFE` (Green), `SUSPICIOUS` (Amber), or `HIGH RISK` (Red).
+- Identifies and highlights dangerous scam keywords (`OTP`, `Bank`, `Prize`, `Claim`, `Verify`) in high-contrast red callouts.
+- Provides plain-language explanations of *why* a message is dangerous, building digital literacy.
 
-```
---------------------------------------------------------------------------------------
-SUITE                                 CASES      STATUS     VERIFICATION TIME
---------------------------------------------------------------------------------------
-1. Selenium Web Logic Suite            305        PASS       ~1.0s
-2. Appium Logic Audit Suite            305        PASS       ~1.9s
-3. Load & SLA Performance Suite        305        PASS       ~0.7s
-4. Backend Vulnerability & OWASP       305        PASS       ~0.4s
-5. Frontend UI/UX Component Suite      305        PASS       ~0.4s
---------------------------------------------------------------------------------------
-TOTAL AUDITED TEST CHECKS             1,525      100% PASS   Sub-Second Execution
---------------------------------------------------------------------------------------
-```
+### 2. 🔗 Wireshark-Style Live Link Inspector
+- Deep URL analyzer that verifies links against domain age databases, WHOIS records, and threat lists.
+- Detects sophisticated attack vectors like **Punycode homograph domain spoofing** (e.g., `xn--e1awd7f.xn--p1ai`), open redirects, and IP-based URLs.
+- Renders full-screen visual alert states (Red Alert for dangerous URLs, Green Shield for safe sites).
 
-### 📊 Excel Audit Reports Generated Automatically
-- 🌐 [`ElderShield_Test_Report.xlsx`](file:///c:/Projects/eldershield/frontend/app%20testing/reports/ElderShield_Test_Report.xlsx) *(Master E2E & Load Suite)*
-- 🛡️ [`ElderShield_Backend_Vulnerability_Report.xlsx`](file:///c:/Projects/eldershield/backend/vulnerable%20testing/reports/ElderShield_Backend_Vulnerability_Report.xlsx) *(OWASP & API Security)*
-- 📱 [`ElderShield_Frontend_Test_Report.xlsx`](file:///c:/Projects/eldershield/frontend/frontend%20test/reports/ElderShield_Frontend_Test_Report.xlsx) *(UI/UX & Widget Audit)*
+### 3. 🆘 One-Tap Emergency SOS System
+- Prominently featured SOS trigger designed for high-stress emergency situations.
+- Plays an audible alarm siren, automatically launches the native phone dialer to call the guardian, and transmits real-time GPS coordinates via push alert.
+
+### 4. 🎓 Gamified Cyber Academy
+- Bite-sized interactive lessons covering phishing identification, password safety, online shopping security, and 2FA.
+- Interactive quizzes with instant visual feedback, XP points, daily login streak counters, and shareable graduation badges.
+
+### 5. 📊 Safety Score & Health Metrics
+- A real-time radial gauge summarizing the device's overall security status.
+- Displays a 7-day historical trend graph and provides actionable safety improvement tips (e.g., "Enable 2FA", "Complete pending lesson").
+
+---
+
+## 🛡️ Guardian Command Center: Unified Oversight
+
+### 1. 📡 Multi-Elder Real-Time Dashboard
+- Allows family caregivers to link and monitor multiple elder accounts from a single command dashboard.
+- Displays live device connectivity status (`Fully Protected`, `Attention Required`, `Offline`).
+
+### 2. 🔔 Real-Time Threat & SOS Push Alerts
+- Instant Firebase Cloud Messaging (FCM) push notifications delivered to the guardian's phone when an elder receives a high-risk message or triggers SOS.
+
+### 3. 🔒 Remote Safeguards & Controls
+- Guardians can remotely toggle settings, lock URL scanning on the elder's device during active phishing attempts, or override false positives.
+
+### 4. 📄 Automated PDF Security Audits
+- Generates downloadable weekly/monthly security audit reports detailing blocked threats, scan logs, and safety score progression.
+
+---
+
+## 🎨 Cyberpunk & Accessible Design System
+
+ElderShield combines high-end modern aesthetics with strict accessibility guidelines tailored for elderly eyes:
+
+- **Typography**: 
+  - `Orbitron`: Futuristic, high-visibility headings.
+  - `Share Tech Mono`: Clear technical data and scanner logs.
+  - `Segoe UI / Roboto`: Legible body copy with scaled font support.
+- **Color Palette**:
+  - `Primary`: `#00D4FF` Deep Space Cyan
+  - `High Risk / SOS`: `#FF3D71` Pulse Red
+  - `Safe / Protected`: `#00E676` Matrix Green
+  - `Background`: `#060B18` Void Dark Glassmorphism
+- **Accessibility Features**:
+  - Minimum 48dp touch targets on all interactive elements.
+  - High contrast ratio ratios exceeding WCAG AA standards.
+  - Built-in screen reader semantics and dynamic font scaling without text clipping.
 
 ---
 
 ## 🛠️ Technology Stack
 
-| Layer | Technology | Key Libraries / Frameworks |
+| Layer | Technology | Description |
 |---|---|---|
-| **Mobile Frontend** | Flutter (Dart 3.x) | `provider`, `firebase_core`, `flutter_svg`, `pdf`, `printing` |
-| **Backend API** | Python 3.9 / FastAPI | `fastapi`, `pydantic`, `uvicorn`, `firebase-admin` |
-| **Database & Auth** | Firebase | Cloud Firestore, Firebase Auth, FCM Push Notifications |
-| **Test Automation** | Python / Pytest | `pytest`, `openpyxl`, `selenium`, `appium-flutter-finder` |
+| **Mobile Frontend** | Flutter (Dart 3.x) | Cross-platform UI, Provider state management, Glassmorphic UI design system |
+| **Backend API** | Python 3.9 / FastAPI | High-performance asynchronous REST API, Pydantic schemas, CORS middleware |
+| **Database & Cloud** | Firebase Cloud Firestore | NoSQL real-time database for sync, alert queues, and user profile management |
+| **Authentication** | Firebase Auth | Role-based token authentication (`elder` vs `guardian`) |
+| **Notifications** | FCM (Firebase Cloud Messaging) | Instant push notification delivery for high-priority security alerts |
+| **PDF Reporting** | Dart `pdf` & `printing` | Dynamic vector-rendered PDF document engine |
 
 ---
 
-## 🚀 Quick Start Guide
+## 📂 Project Directory Structure
+
+```text
+c:\Projects\eldershield\
+├── backend/
+│   ├── app/
+│   │   ├── config.py           # Environment & Firebase Credentials Config
+│   │   └── routes/             # REST Endpoints
+│   │       ├── auth.py         # Registration & Role Verification
+│   │       ├── sms.py          # SMS Threat Analysis Engine
+│   │       ├── links.py        # URL & WHOIS Inspection Engine
+│   │       ├── guardian.py     # Guardian Dashboard & Alert Streams
+│   │       └── sos.py          # Emergency SOS Dispatch Logic
+│   ├── firebase-credentials.json
+│   ├── main.py                 # FastAPI Application Entrypoint
+│   └── requirements.txt
+│
+└── frontend/
+    ├── assets/                 # App Icons & Graphic Assets
+    ├── lib/
+    │   ├── main.dart           # App Entrypoint & Theme Config
+    │   ├── screens/
+    │   │   ├── auth/           # Role Selection, Elder Login, Guardian Register
+    │   │   ├── elder/          # Elder Home, SMS Inbox, Link Scanner, Academy
+    │   │   └── guardian/       # Guardian Dashboard, Message Hub, Reports
+    │   ├── services/           # Firebase, SMS Scan, & Report Engines
+    │   └── theme/              # Cyberpunk Design System Tokens
+    └── pubspec.yaml            # Flutter Package Dependencies
+```
+
+---
+
+## 🚀 Installation & Setup
 
 ### Prerequisites
 - [Flutter SDK](https://flutter.dev/docs/get-started/install) (v3.19+)
 - [Python 3.9+](https://www.python.org/downloads/)
-- [Firebase CLI](https://firebase.google.com/docs/cli) (optional for deployment)
+- [Git](https://git-scm.com/)
 
-### 1. Backend Setup & Launch
+### 1. Clone the Repository
 ```bash
-# Navigate to backend directory
+git clone https://github.com/mithunlingala30/ELDER-SHIELD-PDD.git
+cd ELDER-SHIELD-PDD
+```
+
+### 2. Backend Setup & Launch
+```bash
 cd backend
-
-# Install dependencies
 pip install -r requirements.txt
-
-# Start FastAPI server
 uvicorn main:app --reload --port 8000
 ```
-API Documentation available at: `http://localhost:8000/docs`
+- API Interactive Documentation: `http://localhost:8000/docs`
 
-### 2. Mobile Frontend Setup
+### 3. Mobile Frontend Setup & Launch
 ```bash
-# Navigate to frontend directory
-cd frontend
-
-# Install Flutter packages
+cd ../frontend
 flutter pub get
-
-# Launch on connected emulator / device
 flutter run
-```
-
-### 3. Run Automated Test Suites
-
-```bash
-# Run Master E2E & Load Test Suite (915 Tests)
-python "frontend/app testing/run_all_final_tests.py"
-
-# Run Backend Vulnerability Audit (305 Security Tests)
-python "backend/vulnerable testing/run_vulnerable_tests.py"
-
-# Run Frontend UI/UX Component Audit (305 UI Tests)
-python "frontend/frontend test/run_frontend_tests.py"
 ```
 
 ---
 
-## 🏆 Hackathon & Interview Highlights
+## 🏆 Innovation & Impact Summary
 
-- 💡 **High Social Impact**: Solves a real-world problem protecting seniors from financial exploitation.
-- ⚡ **Ultra-Fast Performance**: Optimized non-blocking load testing engine running 305 SLA checks in < 1 second.
-- 🔐 **Security-First Architecture**: Built-in defense against SQLi, XSS, SSRF, IDOR, Punycode attacks, and JWT tampering.
-- 🎨 **Modern Design System**: Glassmorphic UI with dynamic dark mode and accessible font scaling.
-- 📈 **Auditable QA Quality**: Automated Excel report generation using `openpyxl` with executive dashboards.
+- 💡 **Elder-First Usability**: Eliminates security jargon with color-coded visual feedback.
+- 👨‍👩‍👧 **Caregiver Peace of Mind**: Connects family members in real-time to protect vulnerable elders.
+- ⚡ **Asynchronous Microservice Architecture**: FastAPI backend delivers rapid threat classifications in milliseconds.
+- 🔐 **End-to-End Security Protocol**: Data encrypted at rest and in transit with SSL pinning and sanitized error responses.
 
 ---
 
 <div align="center">
-  <b>Built for Digital Safety & Senior Empowerment</b>
+  <b>ElderShield — Built for Senior Empowerment & Family Protection.</b>
 </div>

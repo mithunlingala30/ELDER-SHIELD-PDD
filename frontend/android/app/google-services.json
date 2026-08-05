@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "777137635093",
+    "firebase_url": "https://elder-f9289-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "elder-f9289",
+    "storage_bucket": "elder-f9289.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:777137635093:android:18456e03c8830af2adb31c",
+        "android_client_info": {
+          "package_name": "com.example.eldershield"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCRugzoUvrtIC87oJ_A6hHenXxEjGlM8xg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

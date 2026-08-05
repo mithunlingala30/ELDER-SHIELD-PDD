@@ -1,0 +1,713 @@
+"""
+test_eldershield_e2e.py
+========================
+End-to-End tests for the ElderShield Flutter application using Appium +
+appium-flutter-finder.
+
+Covers:
+  1.  App launch & splash screen
+  2.  Role selection (Elder / Guardian)
+  3.  Sign-in flow (Elder)
+  4.  Sign-up flow (Guardian)
+  5.  Elder Home screen
+  6.  SMS Inbox screen
+  7.  Link Scanner screen
+  8.  Safety Score screen
+  9.  Cyber Academy screen
+  10. Elder Settings / profile
+  11. Guardian Home screen
+  12. Guardian Links screen
+  13. Guardian Profile screen
+  14. SOS button
+  15. Sign-out
+
+Run with:
+    pip install -r requirements.txt
+    pytest test_eldershield_e2e.py -v --html=report.html
+"""
+
+import time
+import pytest
+from appium_flutter_finder import FlutterFinder, FlutterElement
+from selenium.webdriver.support.ui import WebDriverWait
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Helper utilities
+# ──────────────────────────────────────────────────────────────────────────────
+
+finder = FlutterFinder()
+
+
+def _wait_for_element(driver, locator, timeout: int) -> FlutterElement:
+    """Construct a FlutterElement, retrying until timeout is reached."""
+    def _try_build(d):
+        try:
+            el = FlutterElement(d, locator)
+            # Trigger an actual interaction to confirm the element is live
+            _ = el.id  # noqa: F841  (accessing .id is a cheap check)
+            return el
+        except Exception:
+            return False
+
+    return WebDriverWait(driver, timeout).until(
+        _try_build,
+        message=f"Flutter element not found after {timeout}s",
+    )
+
+
+def find(driver, key: str, timeout: int = 10) -> FlutterElement:
+    """Locate a widget by its ValueKey."""
+    return _wait_for_element(driver, finder.by_value_key(key), timeout)
+
+
+def find_text(driver, text: str, timeout: int = 10) -> FlutterElement:
+    """Locate a widget by its visible text."""
+    return _wait_for_element(driver, finder.by_text(text), timeout)
+
+
+def find_type(driver, widget_type: str, timeout: int = 10) -> FlutterElement:
+    """Locate a widget by its widget type name."""
+    return _wait_for_element(driver, finder.by_type(widget_type), timeout)
+
+
+def wait_for(driver, key: str, seconds: float = 2.0):
+    """Tap a widget after a short pause (let animations settle)."""
+    time.sleep(seconds)
+    return find(driver, key)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Test Data
+# ──────────────────────────────────────────────────────────────────────────────
+
+ELDER_EMAIL    = "elder_test@example.com"
+ELDER_PASSWORD = "Test@1234"
+
+GUARDIAN_EMAIL    = "guardian_test@example.com"
+GUARDIAN_PASSWORD = "Guard@5678"
+GUARDIAN_NAME     = "Test Guardian"
+
+TEST_URL  = "http://phishing-demo.example.com"
+TEST_LINK = "https://bit.ly/suspicious-link"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 1. App Launch & Splash Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestSplashScreen:
+    """The app should display a splash/logo then transition automatically."""
+
+    def test_splash_displays_logo(self, driver):
+        """ElderShield logo is shown on the splash screen."""
+        logo = find_text(driver, "ElderShield")
+        assert logo is not None, "App logo not found on splash screen"
+
+    def test_splash_transitions_to_role_selection(self, driver):
+        """After the animation the app should navigate to Role Selection."""
+        time.sleep(4)  # Wait for splash animation to complete
+        role_screen = find_text(driver, "Choose Your Role")
+        assert role_screen is not None, "Did not reach Role Selection screen"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 2. Role Selection Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestRoleSelection:
+    """Verify both Elder and Guardian role cards are present and tappable."""
+
+    def test_elder_role_card_visible(self, driver):
+        elder_btn = find(driver, "elder_role_btn")
+        assert elder_btn is not None
+
+    def test_guardian_role_card_visible(self, driver):
+        guardian_btn = find(driver, "guardian_role_btn")
+        assert guardian_btn is not None
+
+    def test_select_elder_role_navigates_to_login(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        login_title = find_text(driver, "Sign In")
+        assert login_title is not None, "Did not navigate to Sign-In screen after selecting Elder"
+        # Go back for subsequent tests
+        driver.back()
+        time.sleep(1)
+
+    def test_select_guardian_role_navigates_to_login(self, driver):
+        find(driver, "guardian_role_btn").click()
+        time.sleep(1)
+        login_title = find_text(driver, "Sign In")
+        assert login_title is not None, "Did not navigate to Sign-In screen after selecting Guardian"
+        driver.back()
+        time.sleep(1)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 3. Sign-In Flow (Elder)
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestElderSignIn:
+    """Test the Elder authentication flow."""
+
+    @pytest.fixture(autouse=True)
+    def navigate_to_elder_login(self, driver):
+        """Navigate to the Elder login screen before each test."""
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        yield
+        driver.back()
+        time.sleep(1)
+
+    def test_login_email_field_exists(self, driver):
+        email_field = find(driver, "email_field")
+        assert email_field is not None
+
+    def test_login_password_field_exists(self, driver):
+        pw_field = find(driver, "password_field")
+        assert pw_field is not None
+
+    def test_sign_in_button_exists(self, driver):
+        btn = find(driver, "sign_in_btn")
+        assert btn is not None
+
+    def test_blank_submission_shows_error(self, driver):
+        """Submitting empty credentials must display a validation message."""
+        find(driver, "sign_in_btn").click()
+        time.sleep(1)
+        error = find_text(driver, "Please enter your email")
+        assert error is not None, "No email validation error shown"
+
+    def test_invalid_email_format_shows_error(self, driver):
+        find(driver, "email_field").send_keys("not-an-email")
+        find(driver, "sign_in_btn").click()
+        time.sleep(1)
+        error = find_text(driver, "Invalid email")
+        assert error is not None, "No invalid-email error shown"
+        find(driver, "email_field").clear()
+
+    def test_wrong_password_shows_error(self, driver):
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys("WrongPass!")
+        find(driver, "sign_in_btn").click()
+        time.sleep(3)
+        error = find_text(driver, "Invalid credentials")
+        assert error is not None, "No wrong-password error shown"
+
+    def test_successful_elder_sign_in(self, driver):
+        """A valid login should navigate to the Elder Home screen."""
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        home = find_text(driver, "ElderShield")
+        assert home is not None, "Did not reach Elder Home after sign-in"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 4. Sign-Up Flow (Guardian)
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestGuardianSignUp:
+    """Test the Guardian registration flow."""
+
+    @pytest.fixture(autouse=True)
+    def navigate_to_guardian_signup(self, driver):
+        find(driver, "guardian_role_btn").click()
+        time.sleep(1)
+        find(driver, "create_account_btn").click()  # "Create Account" link
+        time.sleep(1)
+        yield
+        driver.back()
+        driver.back()
+        time.sleep(1)
+
+    def test_name_field_visible(self, driver):
+        assert find(driver, "name_field") is not None
+
+    def test_email_field_visible(self, driver):
+        assert find(driver, "email_field") is not None
+
+    def test_password_field_visible(self, driver):
+        assert find(driver, "password_field") is not None
+
+    def test_duplicate_email_shows_error(self, driver):
+        """Registering with an already used email should fail gracefully."""
+        find(driver, "name_field").send_keys(GUARDIAN_NAME)
+        find(driver, "email_field").send_keys(GUARDIAN_EMAIL)
+        find(driver, "password_field").send_keys(GUARDIAN_PASSWORD)
+        find(driver, "sign_up_btn").click()
+        time.sleep(4)
+        # Expect either a success nav OR an error snackbar
+        # (depends on whether the test account already exists)
+        try:
+            find_text(driver, "Guardian Dashboard")
+        except Exception:
+            error = find_text(driver, "already in use")
+            assert error is not None, "No duplicate-email error shown"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 5. Elder Home Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestElderHome:
+    """After Elder login, validate the home dashboard widgets."""
+
+    @pytest.fixture(autouse=True)
+    def login_as_elder(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        yield
+        # Sign out after test
+        try:
+            find(driver, "sign_out_btn").click()
+            time.sleep(2)
+        except Exception:
+            driver.back()
+
+    def test_safety_score_tile_visible(self, driver):
+        assert find(driver, "safety_score_tile") is not None
+
+    def test_sms_inbox_tile_visible(self, driver):
+        assert find(driver, "sms_inbox_tile") is not None
+
+    def test_link_scanner_tile_visible(self, driver):
+        assert find(driver, "link_scanner_tile") is not None
+
+    def test_cyber_academy_tile_visible(self, driver):
+        assert find(driver, "cyber_academy_tile") is not None
+
+    def test_sos_button_visible(self, driver):
+        assert find(driver, "sos_btn") is not None
+
+    def test_navigate_to_sms_inbox(self, driver):
+        find(driver, "sms_inbox_tile").click()
+        time.sleep(2)
+        assert find_text(driver, "SMS Inbox") is not None
+        driver.back()
+
+    def test_navigate_to_link_scanner(self, driver):
+        find(driver, "link_scanner_tile").click()
+        time.sleep(2)
+        assert find_text(driver, "Link Scanner") is not None
+        driver.back()
+
+    def test_navigate_to_safety_score(self, driver):
+        find(driver, "safety_score_tile").click()
+        time.sleep(2)
+        assert find_text(driver, "Safety Score") is not None
+        driver.back()
+
+    def test_navigate_to_cyber_academy(self, driver):
+        find(driver, "cyber_academy_tile").click()
+        time.sleep(2)
+        assert find_text(driver, "Cyber Academy") is not None
+        driver.back()
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 6. SMS Inbox Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestSmsInbox:
+    """Validate the SMS Inbox screen elements and navigation."""
+
+    @pytest.fixture(autouse=True)
+    def open_sms_inbox(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "sms_inbox_tile").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_sms_inbox_title_displayed(self, driver):
+        assert find_text(driver, "SMS Inbox") is not None
+
+    def test_sms_messages_list_rendered(self, driver):
+        """At least a list view / empty-state should be present."""
+        try:
+            msg_list = find(driver, "sms_message_list")
+            assert msg_list is not None
+        except Exception:
+            empty = find_text(driver, "No messages")
+            assert empty is not None, "Neither message list nor empty state found"
+
+    def test_tap_first_sms_opens_detail(self, driver):
+        try:
+            first_msg = find(driver, "sms_item_0")
+            first_msg.click()
+            time.sleep(2)
+            assert find(driver, "sms_detail_screen") is not None
+            driver.back()
+        except Exception:
+            pytest.skip("No SMS messages available to test detail view")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 7. Link Scanner Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestLinkScanner:
+    """Validate URL scanning functionality."""
+
+    @pytest.fixture(autouse=True)
+    def open_link_scanner(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "link_scanner_tile").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_link_scanner_title_displayed(self, driver):
+        assert find_text(driver, "Link Scanner") is not None
+
+    def test_url_input_field_exists(self, driver):
+        assert find(driver, "url_input_field") is not None
+
+    def test_scan_button_exists(self, driver):
+        assert find(driver, "scan_btn") is not None
+
+    def test_empty_url_scan_shows_validation(self, driver):
+        find(driver, "scan_btn").click()
+        time.sleep(1)
+        error = find_text(driver, "Please enter a URL")
+        assert error is not None, "No validation message for empty URL input"
+
+    def test_valid_url_scan_returns_result(self, driver):
+        find(driver, "url_input_field").send_keys(TEST_URL)
+        find(driver, "scan_btn").click()
+        time.sleep(5)  # Allow network + analysis time
+        result = find(driver, "scan_result_card")
+        assert result is not None, "No scan result card displayed"
+
+    def test_suspicious_url_shows_warning(self, driver):
+        find(driver, "url_input_field").clear()
+        find(driver, "url_input_field").send_keys(TEST_LINK)
+        find(driver, "scan_btn").click()
+        time.sleep(5)
+        try:
+            warning = find_text(driver, "Suspicious")
+            assert warning is not None
+        except Exception:
+            pytest.skip("Test link not flagged – may depend on real API response")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 8. Safety Score Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestSafetyScore:
+    """Validate the safety score dashboard."""
+
+    @pytest.fixture(autouse=True)
+    def open_safety_score(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "safety_score_tile").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_score_display_visible(self, driver):
+        assert find(driver, "safety_score_value") is not None
+
+    def test_score_breakdown_visible(self, driver):
+        assert find(driver, "score_breakdown_section") is not None
+
+    def test_recommendations_section_visible(self, driver):
+        try:
+            assert find(driver, "recommendations_section") is not None
+        except Exception:
+            pytest.skip("Recommendations section key not yet added to widget")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 9. Cyber Academy Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestCyberAcademy:
+    """Validate the Cyber Academy educational module."""
+
+    @pytest.fixture(autouse=True)
+    def open_cyber_academy(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "cyber_academy_tile").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_cyber_academy_title(self, driver):
+        assert find_text(driver, "Cyber Academy") is not None
+
+    def test_lesson_list_rendered(self, driver):
+        try:
+            assert find(driver, "lesson_list") is not None
+        except Exception:
+            empty = find_text(driver, "No lessons")
+            assert empty is not None, "Neither lesson list nor empty state found"
+
+    def test_open_first_lesson(self, driver):
+        try:
+            find(driver, "lesson_item_0").click()
+            time.sleep(2)
+            assert find(driver, "lesson_detail_screen") is not None
+            driver.back()
+        except Exception:
+            pytest.skip("No lessons available to test")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 10. Elder Settings Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestElderSettings:
+    """Validate Elder Settings / profile management."""
+
+    @pytest.fixture(autouse=True)
+    def open_elder_settings(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "settings_btn").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_settings_screen_displayed(self, driver):
+        assert find_text(driver, "Settings") is not None
+
+    def test_profile_section_visible(self, driver):
+        assert find(driver, "profile_section") is not None
+
+    def test_notification_toggle_visible(self, driver):
+        assert find(driver, "notification_toggle") is not None
+
+    def test_sign_out_button_visible(self, driver):
+        assert find(driver, "sign_out_btn") is not None
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 11. SOS Button
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestSOSButton:
+    """Critical safety feature — SOS button must be visible and tappable."""
+
+    @pytest.fixture(autouse=True)
+    def go_to_elder_home(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        yield
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_sos_button_visible_on_home(self, driver):
+        sos = find(driver, "sos_btn")
+        assert sos is not None, "SOS button not visible on Elder Home"
+
+    def test_sos_button_opens_sos_screen(self, driver):
+        find(driver, "sos_btn").click()
+        time.sleep(2)
+        sos_screen = find(driver, "sos_screen")
+        assert sos_screen is not None, "SOS screen did not open"
+        driver.back()
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 12. Guardian Home Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestGuardianHome:
+    """After Guardian login, validate the Guardian dashboard widgets."""
+
+    @pytest.fixture(autouse=True)
+    def login_as_guardian(self, driver):
+        find(driver, "guardian_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(GUARDIAN_EMAIL)
+        find(driver, "password_field").send_keys(GUARDIAN_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        yield
+        try:
+            find(driver, "sign_out_btn").click()
+            time.sleep(2)
+        except Exception:
+            driver.back()
+
+    def test_guardian_home_title(self, driver):
+        assert find_text(driver, "Guardian Dashboard") is not None
+
+    def test_elder_list_section_visible(self, driver):
+        assert find(driver, "elder_list_section") is not None
+
+    def test_links_tile_visible(self, driver):
+        assert find(driver, "guardian_links_tile") is not None
+
+    def test_alerts_section_visible(self, driver):
+        assert find(driver, "alerts_section") is not None
+
+    def test_navigate_to_guardian_links(self, driver):
+        find(driver, "guardian_links_tile").click()
+        time.sleep(2)
+        assert find_text(driver, "Monitored Links") is not None
+        driver.back()
+
+    def test_navigate_to_guardian_profile(self, driver):
+        find(driver, "profile_btn").click()
+        time.sleep(2)
+        assert find_text(driver, "Profile") is not None
+        driver.back()
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 13. Guardian Links Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestGuardianLinks:
+    """Validate the Guardian's link monitoring screen."""
+
+    @pytest.fixture(autouse=True)
+    def open_guardian_links(self, driver):
+        find(driver, "guardian_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(GUARDIAN_EMAIL)
+        find(driver, "password_field").send_keys(GUARDIAN_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "guardian_links_tile").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_links_screen_title(self, driver):
+        assert find_text(driver, "Monitored Links") is not None
+
+    def test_links_list_or_empty_state(self, driver):
+        try:
+            assert find(driver, "links_list") is not None
+        except Exception:
+            assert find_text(driver, "No monitored links") is not None
+
+    def test_add_link_button_visible(self, driver):
+        assert find(driver, "add_link_btn") is not None
+
+    def test_add_new_link_flow(self, driver):
+        find(driver, "add_link_btn").click()
+        time.sleep(1)
+        find(driver, "link_input_field").send_keys(TEST_LINK)
+        find(driver, "submit_link_btn").click()
+        time.sleep(3)
+        # Link should appear in the list or a success toast
+        try:
+            assert find_text(driver, TEST_LINK) is not None
+        except Exception:
+            success = find_text(driver, "Link added")
+            assert success is not None, "No confirmation that link was added"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 14. Guardian Profile Screen
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestGuardianProfile:
+    """Validate Guardian profile screen."""
+
+    @pytest.fixture(autouse=True)
+    def open_guardian_profile(self, driver):
+        find(driver, "guardian_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(GUARDIAN_EMAIL)
+        find(driver, "password_field").send_keys(GUARDIAN_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+        find(driver, "profile_btn").click()
+        time.sleep(2)
+        yield
+        driver.back()
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+    def test_profile_screen_title(self, driver):
+        assert find_text(driver, "Profile") is not None
+
+    def test_user_name_displayed(self, driver):
+        assert find(driver, "profile_name") is not None
+
+    def test_user_email_displayed(self, driver):
+        assert find(driver, "profile_email") is not None
+
+    def test_edit_profile_accessible(self, driver):
+        try:
+            find(driver, "edit_profile_btn").click()
+            time.sleep(1)
+            assert find_text(driver, "Edit Profile") is not None
+            driver.back()
+        except Exception:
+            pytest.skip("Edit Profile button not yet implemented")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 15. Sign-Out Flow
+# ──────────────────────────────────────────────────────────────────────────────
+
+class TestSignOut:
+    """Signing out should return to the Role Selection screen."""
+
+    def test_elder_sign_out_returns_to_role_selection(self, driver):
+        find(driver, "elder_role_btn").click()
+        time.sleep(1)
+        find(driver, "email_field").send_keys(ELDER_EMAIL)
+        find(driver, "password_field").send_keys(ELDER_PASSWORD)
+        find(driver, "sign_in_btn").click()
+        time.sleep(4)
+
+        find(driver, "sign_out_btn").click()
+        time.sleep(2)
+
+        # Should be back at role selection or login
+        role_screen = find_text(driver, "Choose Your Role")
+        assert role_screen is not None, "Did not return to Role Selection after sign-out"

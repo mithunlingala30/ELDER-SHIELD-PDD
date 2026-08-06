@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Users collection ──────────────────────────────────────
+    match /users/{userId} {
+      // Any authenticated user can READ user documents
+      // (needed for referral code lookup during guardian registration)
+      allow read: if request.auth != null;
+
+      // A user can fully write their own profile
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Any authenticated user can update ONLY the guardian-linking fields
+      // on another user's document (happens during guardian registration)
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['guardianId', 'guardianName', 'guardianPhone']);
+
+      // ── Alerts subcollection (user-scoped messages) ─────────
+      match /alerts/{alertId} {
+        // The elder themselves can read/write their own alerts
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+        // A linked guardian can read their elder's alerts
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.monitoredElderId == userId;
+      }
+    }
+
+    // ── Guardian-scoped link scan history ─────────────────────
+    match /guardian_scans/{docId} {
+      allow read: if request.auth != null
+        && resource.data.guardianId == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.guardianId == request.auth.uid;
+    }
+  }
+}

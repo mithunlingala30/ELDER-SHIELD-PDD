@@ -564,6 +564,11 @@ class _GuardianRegistrationScreenState
 
   Future<void> _register() async {
     final email = _email.text.trim();
+    if (_name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter your full name')));
+      return;
+    }
     if (email.isEmpty || _pass.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please fill all fields')));
@@ -572,6 +577,17 @@ class _GuardianRegistrationScreenState
     if (!RegExp(r"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$").hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Please enter a valid email address')));
+      return;
+    }
+    if (_referralCode.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Elder referral code is required to create a guardian account.'),
+          backgroundColor: AppColors.red.withOpacity(0.9),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
       return;
     }
     setState(() => _loading = true);
@@ -652,8 +668,8 @@ class _GuardianRegistrationScreenState
                   controller: _pass),
               const SizedBox(height: 16),
               CyberInput(
-                  label: 'Elder Referral Code (optional)',
-                  hint: 'ESXXXXXX',
+                  label: 'Elder Referral Code (required)',
+                  hint: 'ESXXXXXX — ask your elder for this code',
                   prefixIcon: Icons.qr_code_scanner_rounded,
                   controller: _referralCode),
               const SizedBox(height: 48),

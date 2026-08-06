@@ -63,8 +63,9 @@ class _DashboardTab extends StatelessWidget {
           return StreamBuilder<QuerySnapshot>(
             stream: elderId.isNotEmpty
                 ? FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(elderId)
                     .collection('alerts')
-                    .where('elderId', isEqualTo: elderId)
                     .orderBy('timestamp', descending: true)
                     .snapshots()
                 : const Stream.empty(),
@@ -173,7 +174,7 @@ class _DashboardTab extends StatelessWidget {
                               crossAxisCount: 2,
                               crossAxisSpacing: 16,
                               mainAxisSpacing: 16,
-                              childAspectRatio: 1.5,
+                              childAspectRatio: 1.7,
                               children: [
                                 _StatCard(value: highRiskCount.toString(), label: 'High Risk', color: AppColors.error, icon: Icons.warning_amber_rounded),
                                 _StatCard(value: safeSideCount.toString(), label: 'Safe Scans', color: AppColors.success, icon: Icons.check_circle_outline_rounded),
@@ -284,21 +285,17 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(icon, color: color.withOpacity(0.8), size: 18),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(value, style: AppTextStyles.heading(24, color: color)),
-          const SizedBox(height: 4),
-          Text(label.toUpperCase(), style: AppTextStyles.mono(10, color: AppColors.textSecondary, weight: FontWeight.bold)),
+          Icon(icon, color: color.withOpacity(0.8), size: 16),
+          const SizedBox(height: 6),
+          Text(value, style: AppTextStyles.heading(22, color: color)),
+          const SizedBox(height: 2),
+          Text(label.toUpperCase(), style: AppTextStyles.mono(9, color: AppColors.textSecondary, weight: FontWeight.bold)),
         ],
       ),
     );

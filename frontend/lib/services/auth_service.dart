@@ -51,14 +51,15 @@ class AuthService {
           userData['guardianName'] = guardianName;
         } else if (role == 'guardian') {
           if (elderReferralCode != null && elderReferralCode.isNotEmpty) {
+            // Query only by referralCode to avoid needing a composite Firestore index
             final elderQuery = await _db
                 .collection('users')
-                .where('role', isEqualTo: 'elder')
                 .where('referralCode', isEqualTo: elderReferralCode.toUpperCase())
                 .limit(1)
                 .get();
 
-            if (elderQuery.docs.isNotEmpty) {
+            if (elderQuery.docs.isNotEmpty &&
+                elderQuery.docs.first.get('role') == 'elder') {
               final elderDoc = elderQuery.docs.first;
               userData['monitoredElderId'] = elderDoc.id;
               userData['monitoredElderName'] = elderDoc.get('name');
@@ -71,7 +72,9 @@ class AuthService {
                 'guardianPhone': phone,
               });
             } else {
-              throw Exception('Invalid elder referral code');
+              // Auth user created but code invalid — delete the orphaned auth account
+              await user.delete();
+              throw Exception('Invalid elder referral code. Please check the code and try again.');
             }
           }
         }
@@ -91,6 +94,13 @@ class AuthService {
       }
       throw message;
     } catch (e) {
+      // Re-throw intentional string messages directly
+      if (e is String) rethrow;
+      // Propagate meaningful Exception messages (e.g. 'Invalid elder referral code')
+      if (e is Exception) {
+        final msg = e.toString().replaceFirst('Exception: ', '');
+        throw msg;
+      }
       print(e.toString());
       throw 'An unexpected error occurred.';
     }
@@ -113,6 +123,11 @@ class AuthService {
       }
       throw message;
     } catch (e) {
+      if (e is String) rethrow;
+      if (e is Exception) {
+        final msg = e.toString().replaceFirst('Exception: ', '');
+        throw msg;
+      }
       print(e.toString());
       throw 'An unexpected error occurred.';
     }
@@ -138,14 +153,14 @@ class AuthService {
       throw Exception('Only guardians can link elders');
     }
 
+    // Query only by referralCode to avoid a composite index requirement
     final elderQuery = await _db
         .collection('users')
-        .where('role', isEqualTo: 'elder')
         .where('referralCode', isEqualTo: referralCode.toUpperCase())
         .limit(1)
         .get();
 
-    if (elderQuery.docs.isEmpty) {
+    if (elderQuery.docs.isEmpty || elderQuery.docs.first.get('role') != 'elder') {
       throw Exception('Invalid referral code');
     }
 

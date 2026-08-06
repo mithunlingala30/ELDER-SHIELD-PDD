@@ -24,20 +24,85 @@ class ElderHomeScreen extends StatefulWidget {
 
 class _ElderHomeScreenState extends State<ElderHomeScreen> {
   int _tab = 0;
+  bool _syncing = false;
 
-  final List<Widget> _screens = [
-    const _HomeTab(),
-    const SmsInboxScreen(),
-    const LinkScannerScreen(),
-    const CyberAcademyScreen(),
-    const ElderSettingsScreen(),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    // Auto-sync all SMS to Firestore as soon as the elder logs in
+    _syncAllSmsToFirestore();
+  }
+
+  /// Reads up to 100 SMS from device inbox and saves them all to
+  /// users/{uid}/alerts in Firestore so the linked guardian can see them.
+  Future<void> _syncAllSmsToFirestore() async {
+    final user = AuthService().currentUser;
+    if (user == null) return;
+
+    final status = await Permission.sms.request();
+    if (!status.isGranted) return;
+
+    if (mounted) setState(() => _syncing = true);
+
+    try {
+      final messages = await SmsQuery().querySms(
+        kinds: [SmsQueryKind.inbox],
+        count: 100,
+      );
+
+      // Use a Firestore batch to write all messages efficiently
+      final db = FirebaseFirestore.instance;
+      final col = db.collection('users').doc(user.uid).collection('alerts');
+
+      // Firestore batch max is 500 — process in chunks of 400 to be safe
+      final chunks = <List<SmsMessage>>[];
+      for (int i = 0; i < messages.length; i += 400) {
+        chunks.add(messages.sublist(i, i + 400 > messages.length ? messages.length : i + 400));
+      }
+
+      for (final chunk in chunks) {
+        final batch = db.batch();
+        for (final m in chunk) {
+          final risk = _getRiskStr(m.body ?? '');
+          final docId = 'sms_${user.uid}_${m.id ?? (m.date?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch)}';
+          batch.set(col.doc(docId), {
+            'elderId': user.uid,
+            'sender': m.sender ?? 'Unknown',
+            'body': m.body ?? '',
+            'timestamp': m.date ?? FieldValue.serverTimestamp(),
+            'riskLevel': risk,
+            'type': 'SMS',
+            'status': risk == 'SAFE' ? 'SAFE' : 'UNREAD',
+          }, SetOptions(merge: true));
+        }
+        await batch.commit();
+      }
+    } catch (_) {
+      // Sync errors are non-fatal — app continues to work normally
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  String _getRiskStr(String body) {
+    final b = body.toLowerCase();
+    if (b.contains('otp') || b.contains('blocked') || b.contains('win') || b.contains('prize')) return 'HIGH';
+    if (b.contains('click') || b.contains('link') || b.contains('http')) return 'SUSPICIOUS';
+    return 'SAFE';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final screens = [
+      _HomeTab(syncing: _syncing),
+      const SmsInboxScreen(),
+      const LinkScannerScreen(),
+      const CyberAcademyScreen(),
+      const ElderSettingsScreen(),
+    ];
     return Scaffold(
       backgroundColor: AppColors.bg2,
-      body: _screens[_tab],
+      body: screens[_tab],
       bottomNavigationBar: ElderNavBar(
           currentIndex: _tab, onTap: (i) => setState(() => _tab = i)),
     );
@@ -45,7 +110,8 @@ class _ElderHomeScreenState extends State<ElderHomeScreen> {
 }
 
 class _HomeTab extends StatelessWidget {
-  const _HomeTab();
+  final bool syncing;
+  const _HomeTab({this.syncing = false});
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +148,21 @@ class _HomeTab extends StatelessWidget {
                               ],
                             ),
                             const Spacer(),
+                            // Sync indicator
+                            if (syncing)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: Row(
+                                  children: [
+                                    const SizedBox(
+                                      width: 14, height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text('Syncing...', style: AppTextStyles.mono(10, color: AppColors.primary)),
+                                  ],
+                                ),
+                              ),
                             Consumer<NotificationProvider>(
                               builder: (context, provider, child) {
                                 final unreadCount = provider.unreadCount;
@@ -194,10 +275,10 @@ class _HomeTab extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: [AppColors.error, Color(0xFF991B1B)]),
+                              gradient: LinearGradient(colors: [AppColors.error, const Color(0xFF991B1B)]),
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
-                                BoxShadow(color: AppColors.error.withOpacity(0.4), blurRadius: 20, offset: Offset(0, 8)),
+                                BoxShadow(color: AppColors.error.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8)),
                               ],
                             ),
                             child: Row(
@@ -218,7 +299,7 @@ class _HomeTab extends StatelessWidget {
                           onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SmsInboxScreen())),
                         ),
                         const SizedBox(height: 16),
-                        _RealSmsList(),
+                        const _RecentSmsList(),
                         const SizedBox(height: 40),
                       ],
                     ),
@@ -233,12 +314,15 @@ class _HomeTab extends StatelessWidget {
   }
 }
 
-class _RealSmsList extends StatefulWidget {
+/// Shows the 3 most recent messages directly from device SMS inbox, with Firestore fallback
+class _RecentSmsList extends StatefulWidget {
+  const _RecentSmsList();
+
   @override
-  State<_RealSmsList> createState() => _RealSmsListState();
+  State<_RecentSmsList> createState() => _RecentSmsListState();
 }
 
-class _RealSmsListState extends State<_RealSmsList> {
+class _RecentSmsListState extends State<_RecentSmsList> {
   final SmsQuery _query = SmsQuery();
   List<SmsMessage> _messages = [];
   bool _loading = true;
@@ -246,42 +330,26 @@ class _RealSmsListState extends State<_RealSmsList> {
   @override
   void initState() {
     super.initState();
-    _loadSms();
+    _loadTopSms();
   }
 
-  Future<void> _loadSms() async {
-    var status = await Permission.sms.request();
-    if (status.isGranted) {
-      final msgs = await _query.querySms(kinds: [SmsQueryKind.inbox], count: 3);
-      if (mounted) {
-        setState(() {
-          _messages = msgs;
-          _loading = false;
-        });
-        final user = AuthService().currentUser;
-        if (user != null) {
-          for (var m in msgs) {
-            _saveAlertToFirestore(user.uid, m);
-          }
+  Future<void> _loadTopSms() async {
+    try {
+      final status = await Permission.sms.request();
+      if (status.isGranted) {
+        final msgs = await _query.querySms(kinds: [SmsQueryKind.inbox], count: 3);
+        if (mounted) {
+          setState(() {
+            _messages = msgs;
+            _loading = false;
+          });
         }
+      } else {
+        if (mounted) setState(() => _loading = false);
       }
-    } else {
-       if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<void> _saveAlertToFirestore(String uid, SmsMessage m) async {
-    final risk = _getRisk(m.body ?? '');
-    final docId = 'sms_${uid}_${m.id ?? DateTime.now().millisecondsSinceEpoch}';
-    await FirebaseFirestore.instance.collection('alerts').doc(docId).set({
-      'elderId': uid,
-      'sender': m.sender ?? 'Unknown',
-      'body': m.body ?? '',
-      'timestamp': m.date ?? FieldValue.serverTimestamp(),
-      'riskLevel': risk.name.toUpperCase(),
-      'type': 'SMS',
-      'status': risk == RiskLevel.safe ? 'SAFE' : 'UNREAD',
-    }, SetOptions(merge: true));
   }
 
   RiskLevel _getRisk(String body) {
@@ -294,22 +362,64 @@ class _RealSmsListState extends State<_RealSmsList> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
-    if (_messages.isEmpty) return Center(child: Text('No verified messages yet', style: AppTextStyles.body(16, color: AppColors.textMuted)));
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _messages.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (_, i) {
-        final m = _messages[i];
-        final risk = _getRisk(m.body ?? '');
-        return SMSCard(
-          sender: m.sender ?? 'Unknown',
-          preview: m.body ?? '',
-          riskScore: risk == RiskLevel.high ? 92 : risk == RiskLevel.suspicious ? 65 : 10,
-          riskLevel: risk,
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: m))),
+    if (_messages.isNotEmpty) {
+      return ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _messages.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (_, i) {
+          final m = _messages[i];
+          final risk = _getRisk(m.body ?? '');
+          return SMSCard(
+            sender: m.sender ?? 'Unknown',
+            preview: m.body ?? '',
+            riskScore: risk == RiskLevel.high ? 92 : risk == RiskLevel.suspicious ? 65 : 10,
+            riskLevel: risk,
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: m))),
+          );
+        },
+      );
+    }
+
+    // Fallback to Firestore if device SMS is empty or permission not granted
+    final user = AuthService().currentUser;
+    if (user == null) return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('alerts')
+          .orderBy('timestamp', descending: true)
+          .limit(3)
+          .snapshots(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+        }
+        if (!snap.hasData || snap.data!.docs.isEmpty) {
+          return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+        }
+        final docs = snap.data!.docs;
+        return ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: docs.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (_, i) {
+            final data = docs[i].data() as Map<String, dynamic>;
+            final rStr = data['riskLevel'] as String? ?? 'SAFE';
+            final risk = rStr == 'HIGH' ? RiskLevel.high : rStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe;
+            return SMSCard(
+              sender: data['sender'] ?? 'Unknown',
+              preview: data['body'] ?? '',
+              riskScore: risk == RiskLevel.high ? 92 : risk == RiskLevel.suspicious ? 65 : 10,
+              riskLevel: risk,
+              onTap: () {},
+            );
+          },
         );
       },
     );

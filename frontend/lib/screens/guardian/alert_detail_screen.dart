@@ -248,8 +248,9 @@ class _ElderAlertsView extends StatelessWidget {
 
         return StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(elderId)
               .collection('alerts')
-              .where('elderId', isEqualTo: elderId)
               .orderBy('timestamp', descending: true)
               .snapshots(),
           builder: (context, alertSnap) {
@@ -547,8 +548,9 @@ class WeeklyReportScreen extends StatelessWidget {
 
               return StreamBuilder<QuerySnapshot>(
                 stream: FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(elderId)
                     .collection('alerts')
-                    .where('elderId', isEqualTo: elderId)
                     .where('timestamp', isGreaterThan: Timestamp.fromDate(sevenDaysAgo))
                     .snapshots(),
                 builder: (context, alertSnap) {
@@ -696,25 +698,28 @@ class _ReportBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double totalHeight = 140;
+    const double totalHeight = 130;
     int totalDay = high + susp + safe;
     if (totalDay == 0) totalDay = 1;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           width: 24,
           height: totalHeight,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (high > 0) Container(height: (high / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(4))),
-              if (susp > 0) Container(height: (susp / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.warning, borderRadius: BorderRadius.circular(4))),
-              if (safe > 0) Container(height: (safe / totalDay) * totalHeight + 4, width: 8, decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(4))),
-            ],
+          child: ClipRect(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (high > 0) Container(height: (high / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(4))),
+                if (susp > 0) Container(height: (susp / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.warning, borderRadius: BorderRadius.circular(4))),
+                if (safe > 0) Container(height: (safe / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(4))),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(label, style: AppTextStyles.mono(10, color: AppColors.textMuted)),
       ],
     );

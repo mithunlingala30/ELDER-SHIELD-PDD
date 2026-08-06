@@ -82,7 +82,11 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
   Future<void> _saveAlertToFirestore(String url, String level) async {
     final user = AuthService().currentUser;
     if (user != null) {
-      await FirebaseFirestore.instance.collection('alerts').add({
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('alerts')
+          .add({
         'elderId': user.uid,
         'sender': 'URL Scanner',
         'body': 'Dangerous link detected: $url',
@@ -323,7 +327,11 @@ class _SosScreenState extends State<SosScreen> with SingleTickerProviderStateMix
                   setState(() => _activated = true);
                   final user = AuthService().currentUser;
                   if (user != null) {
-                    await FirebaseFirestore.instance.collection('alerts').add({
+                    await FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(user.uid)
+                        .collection('alerts')
+                        .add({
                       'elderId': user.uid,
                       'sender': 'EMERGENCY SYSTEM',
                       'body': 'User triggered an EMERGENCY SOS alert.',

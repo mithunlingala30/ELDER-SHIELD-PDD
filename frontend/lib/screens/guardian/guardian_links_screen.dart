@@ -206,34 +206,48 @@ class _GuardianLinksScreenState extends State<GuardianLinksScreen> {
               SectionHeader(title: 'ELDER SCAN HISTORY (REMOTE)'),
               const SizedBox(height: 12),
               
-              StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('alerts')
-                    .where('type', isEqualTo: 'LINK')
-                    .orderBy('timestamp', descending: true)
-                    .limit(10)
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                    return Center(child: Text('No link scans recorded', style: AppTextStyles.body(12, color: AppColors.textMuted)));
+              FutureBuilder<DocumentSnapshot>(
+                future: FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(AuthService().currentUser?.uid)
+                    .get(),
+                builder: (context, userSnap) {
+                  final elderId = userSnap.data?.get('monitoredElderId') as String? ?? '';
+                  if (elderId.isEmpty) {
+                    return Center(child: Text('No elder linked', style: AppTextStyles.body(12, color: AppColors.textMuted)));
                   }
-                  
-                  return Column(children: snapshot.data!.docs.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    final level = data['riskLevel'] == 'HIGH' || data['riskLevel'] == 'DANGEROUS' ? RiskLevel.high : RiskLevel.safe;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: CyberCard(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        child: Row(children: [
-                          Expanded(child: Text(data['body'] ?? 'No URL', style: AppTextStyles.mono(11, color: AppColors.cyan), overflow: TextOverflow.ellipsis)),
-                          const SizedBox(width: 8),
-                          RiskBadge(label: data['riskLevel'] ?? 'SAFE', level: level),
-                        ]),
-                      ),
-                    );
-                  }).toList());
+                  return StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(elderId)
+                        .collection('alerts')
+                        .where('type', isEqualTo: 'LINK')
+                        .orderBy('timestamp', descending: true)
+                        .limit(10)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                        return Center(child: Text('No link scans recorded', style: AppTextStyles.body(12, color: AppColors.textMuted)));
+                      }
+                      
+                      return Column(children: snapshot.data!.docs.map((doc) {
+                        final data = doc.data() as Map<String, dynamic>;
+                        final level = data['riskLevel'] == 'HIGH' || data['riskLevel'] == 'DANGEROUS' ? RiskLevel.high : RiskLevel.safe;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: CyberCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            child: Row(children: [
+                              Expanded(child: Text(data['body'] ?? 'No URL', style: AppTextStyles.mono(11, color: AppColors.cyan), overflow: TextOverflow.ellipsis)),
+                              const SizedBox(width: 8),
+                              RiskBadge(label: data['riskLevel'] ?? 'SAFE', level: level),
+                            ]),
+                          ),
+                        );
+                      }).toList());
+                    },
+                  );
                 },
               ),
             ],

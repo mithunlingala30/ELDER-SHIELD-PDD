@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../services/auth_service.dart';
@@ -71,12 +72,30 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
         _saveAlertToFirestore(_urlCtrl.text, 'DANGEROUS');
       }
 
+      // Save scan to Firestore for MY SCANS history
+      _saveScanToFirestore(_urlCtrl.text, isDangerous ? 'DANGEROUS' : 'SAFE');
+
       _myScans.insert(0, _RecentScan(
         _urlCtrl.text, 
         risk, 
         "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')} ${DateTime.now().day}/${DateTime.now().month}"
       ));
     });
+  }
+
+  Future<void> _saveScanToFirestore(String url, String level) async {
+    final user = AuthService().currentUser;
+    if (user != null) {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('link_scans')
+          .add({
+        'url': url,
+        'riskLevel': level,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> _saveAlertToFirestore(String url, String level) async {
@@ -98,8 +117,23 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
     }
   }
 
+  String _formatScanTime(dynamic timestamp) {
+    if (timestamp == null) return 'Just now';
+    DateTime dt;
+    if (timestamp is Timestamp) {
+      dt = timestamp.toDate();
+    } else if (timestamp is DateTime) {
+      dt = timestamp;
+    } else {
+      return '';
+    }
+    return "${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} ${dt.day}/${dt.month}";
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = AuthService().currentUser;
+
     return Scaffold(
       backgroundColor: AppColors.bg2,
       body: SafeArea(
@@ -221,28 +255,70 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
                 const SizedBox(height: 24),
               ],
 
-              // Recent scans (My Scans)
+              // Recent scans (My Scans) - loaded live from Firestore
               SectionHeader(title: 'MY SCANS'),
               const SizedBox(height: 12),
-              if (_myScans.isEmpty)
-                Center(child: Text('No scans yet this session', style: AppTextStyles.body(14, color: AppColors.textMuted)))
-              else
-                ..._myScans.map((s) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: CyberCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(children: [
-                      Expanded(child: Text(s.url, style: AppTextStyles.mono(12, color: AppColors.cyan), overflow: TextOverflow.ellipsis)),
-                      const SizedBox(width: 8),
-                      RiskBadge(
-                        label: s.level == RiskLevel.high ? 'DANGEROUS' : s.level == RiskLevel.suspicious ? 'SUSPICIOUS' : 'SAFE',
-                        level: s.level,
+              StreamBuilder<QuerySnapshot>(
+                stream: user?.uid != null
+                    ? FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(user!.uid)
+                        .collection('link_scans')
+                        .orderBy('timestamp', descending: true)
+                        .snapshots()
+                    : const Stream.empty(),
+                builder: (context, snap) {
+                  final docs = snap.data?.docs ?? [];
+                  if (docs.isEmpty && _myScans.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'No scans yet',
+                        style: AppTextStyles.body(14, color: AppColors.textMuted),
                       ),
-                      const SizedBox(width: 8),
-                      Text(s.time, style: AppTextStyles.mono(10, color: AppColors.textMuted)),
-                    ]),
-                  ),
-                )),
+                    );
+                  }
+
+                  final items = docs.isNotEmpty
+                      ? docs.map((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          final url = data['url'] as String? ?? '';
+                          final rStr = data['riskLevel'] as String? ?? 'SAFE';
+                          final risk = rStr == 'DANGEROUS' || rStr == 'HIGH'
+                              ? RiskLevel.high
+                              : (rStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe);
+                          final timeStr = _formatScanTime(data['timestamp']);
+                          return _RecentScan(url, risk, timeStr);
+                        }).toList()
+                      : _myScans;
+
+                  return Column(
+                    children: items.map((s) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: CyberCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(
+                              s.url,
+                              style: AppTextStyles.mono(12, color: AppColors.cyan),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          RiskBadge(
+                            label: s.level == RiskLevel.high
+                                ? 'DANGEROUS'
+                                : (s.level == RiskLevel.suspicious ? 'SUSPICIOUS' : 'SAFE'),
+                            level: s.level,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(s.time, style: AppTextStyles.mono(10, color: AppColors.textMuted)),
+                        ]),
+                      ),
+                    )).toList(),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -299,48 +375,98 @@ class _SosScreenState extends State<SosScreen> with SingleTickerProviderStateMix
   @override
   void dispose() { _pulse.dispose(); super.dispose(); }
 
+  Future<void> _callGuardian(String phone) async {
+    // Clean phone: keep digits and leading +
+    final cleaned = phone.replaceAll(RegExp(r'[^\d\+]'), '');
+    final uri = Uri.parse('tel:$cleaned');
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (_) {
+      try {
+        await launchUrl(uri);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Cannot call $phone on this device', style: AppTextStyles.mono(13)),
+              backgroundColor: AppColors.bg4,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _activateSos(String elderId) async {
+    setState(() => _activated = true);
+    HapticFeedback.heavyImpact();
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(elderId)
+        .collection('alerts')
+        .add({
+      'elderId': elderId,
+      'sender': 'EMERGENCY SYSTEM',
+      'body': 'User triggered an EMERGENCY SOS alert.',
+      'timestamp': FieldValue.serverTimestamp(),
+      'riskLevel': 'HIGH',
+      'type': 'SOS',
+      'status': 'UNREAD',
+    });
+
+    if (mounted) {
+      try {
+        context.read<NotificationProvider>().addNotification(
+          NotificationModel(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            title: 'EMERGENCY SOS ACTIVATED',
+            body: 'Emergency SOS alert sent to your connected guardians',
+            time: 'Just now',
+            category: NotificationCategory.alert,
+          ),
+        );
+      } catch (_) {}
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = AuthService().currentUser;
     return Scaffold(
       backgroundColor: _activated ? const Color(0xFF0A0005) : AppColors.bg1,
       body: SafeArea(
         child: Column(
           children: [
+            // ── App bar ──
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 20, 0),
               child: Row(children: [
-                IconButton(icon: const Icon(Icons.arrow_back, color: AppColors.textWhite), onPressed: () => Navigator.pop(context)),
+                IconButton(
+                  icon: const Icon(Icons.arrow_back, color: AppColors.textWhite),
+                  onPressed: () => Navigator.pop(context),
+                ),
                 const Spacer(),
                 Text('EMERGENCY', style: AppTextStyles.orbitron(18, color: AppColors.red)),
                 const Spacer(), const SizedBox(width: 48),
               ]),
             ),
-            Text('Your guardian will be notified immediately', style: AppTextStyles.body(13, color: AppColors.textSecondary)),
+            Text(
+              'Hold SOS • Then call your guardian directly',
+              style: AppTextStyles.body(13, color: AppColors.textSecondary),
+            ),
             const Spacer(),
 
-            // SOS Button
+            // ── SOS Pulse Button ──
             AnimatedBuilder(
               animation: _scale,
               builder: (_, child) => Transform.scale(scale: _scale.value, child: child),
               child: GestureDetector(
                 onLongPress: () async {
-                  setState(() => _activated = true);
-                  final user = AuthService().currentUser;
-                  if (user != null) {
-                    await FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(user.uid)
-                        .collection('alerts')
-                        .add({
-                      'elderId': user.uid,
-                      'sender': 'EMERGENCY SYSTEM',
-                      'body': 'User triggered an EMERGENCY SOS alert.',
-                      'timestamp': FieldValue.serverTimestamp(),
-                      'riskLevel': 'HIGH',
-                      'type': 'SOS',
-                      'status': 'UNREAD',
-                    });
-                  }
+                  if (user != null) await _activateSos(user.uid);
                 },
                 child: Container(
                   width: 200, height: 200,
@@ -367,62 +493,182 @@ class _SosScreenState extends State<SosScreen> with SingleTickerProviderStateMix
             if (_activated) ...[
               const SizedBox(height: 20),
               Text('SOS ACTIVATED', style: AppTextStyles.orbitron(20, color: AppColors.red)),
-              Text('Guardian notified!', style: AppTextStyles.body(14, color: AppColors.textSecondary)),
+              Text('Guardians notified!', style: AppTextStyles.body(14, color: AppColors.textSecondary)),
             ],
 
             const Spacer(),
+
+            // ── Guardian list ──
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: StreamBuilder<DocumentSnapshot>(
-                stream: FirebaseFirestore.instance.collection('users').doc(AuthService().currentUser?.uid).snapshots(),
-                builder: (context, snapshot) {
-                  String guardianName = "No Guardian";
-                  String guardianPhone = "Not Available";
-                  bool hasGuardian = false;
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+              child: StreamBuilder<QuerySnapshot>(
+                stream: user?.uid != null
+                  ? FirebaseFirestore.instance
+                      .collection('users')
+                      .where('monitoredElderId', isEqualTo: user!.uid)
+                      .snapshots()
+                  : const Stream.empty(),
+                builder: (context, snap) {
+                  final guardians = snap.data?.docs ?? [];
+                  final isLoading = snap.connectionState == ConnectionState.waiting;
 
-                  if (snapshot.hasData && snapshot.data!.exists) {
-                    final data = snapshot.data!.data() as Map<String, dynamic>?;
-                    guardianName = data?['guardianName'] ?? "No Guardian";
-                    guardianPhone = data?['guardianPhone'] ?? "Not Available";
-                    hasGuardian = data?['guardianId'] != null;
-                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text('CALL GUARDIAN:', style: AppTextStyles.mono(10, color: AppColors.cyan).copyWith(letterSpacing: 2)),
+                          const Spacer(),
+                          if (!isLoading && guardians.isNotEmpty)
+                            Row(
+                              children: [
+                                Container(
+                                  width: 7, height: 7,
+                                  decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 4),
+                                Text('${guardians.length} ACTIVE', style: AppTextStyles.mono(9, color: AppColors.success, weight: FontWeight.bold)),
+                              ],
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
 
-                  return Column(children: [
-                    Text('WILL ALERT:', style: AppTextStyles.mono(10, color: AppColors.cyan).copyWith(letterSpacing: 2)),
-                    const SizedBox(height: 10),
-                    CyberCard(
-                      child: Row(children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.purple.withOpacity(0.2), 
-                          child: Text(guardianName.isNotEmpty ? guardianName[0].toUpperCase() : 'G', style: AppTextStyles.orbitron(14, color: AppColors.purple))
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(guardianName, style: AppTextStyles.orbitron(14)),
-                          Text(guardianPhone, style: AppTextStyles.mono(12, color: AppColors.cyan)),
-                        ])),
-                        if (hasGuardian)
-                          CyberButton(
-                            label: 'CALL', 
-                            type: CyberButtonType.success, 
-                            fullWidth: false,
-                            onTap: () {
-                              // Use url_launcher to dial the number
-                              // For now just logging, but UI is ready
-                            },
-                          ),
-                      ]),
-                    ),
-                    const SizedBox(height: 16),
-                    GestureDetector(
-                      onTap: () { setState(() => _activated = false); Navigator.pop(context); },
-                      child: Text("I'M SAFE • CANCEL", style: AppTextStyles.body(14, color: AppColors.textMuted)),
-                    ),
-                    const SizedBox(height: 24),
-                  ]);
-                }
+                      if (isLoading)
+                        const Center(child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: CircularProgressIndicator(color: AppColors.cyan, strokeWidth: 2),
+                        ))
+                      else if (guardians.isEmpty)
+                        CyberCard(
+                          child: Row(children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.red.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.person_off_rounded, color: AppColors.red, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('No Guardian Linked', style: AppTextStyles.orbitron(13)),
+                                Text('Share your referral code to add one', style: AppTextStyles.mono(11, color: AppColors.textMuted)),
+                              ]),
+                            ),
+                          ]),
+                        )
+                      else
+                        // Show max 3 guardians inline (rest scroll on sheet)
+                        ...guardians.take(3).toList().asMap().entries.map((entry) {
+                          final i = entry.key;
+                          final data = entry.value.data() as Map<String, dynamic>;
+                          final gName = data['name'] as String? ?? 'Guardian';
+                          final gPhone = data['phone'] as String? ?? '';
+                          final initial = gName.isNotEmpty ? gName[0].toUpperCase() : 'G';
+                          final colors = [AppColors.cyan, AppColors.purple, AppColors.amber];
+                          final color = colors[i % colors.length];
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                              decoration: BoxDecoration(
+                                color: AppColors.bg3,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: _activated ? AppColors.red.withOpacity(0.5) : color.withOpacity(0.3),
+                                  width: _activated ? 1.5 : 1,
+                                ),
+                                boxShadow: _activated
+                                  ? [BoxShadow(color: AppColors.red.withOpacity(0.1), blurRadius: 12)]
+                                  : [],
+                              ),
+                              child: Row(
+                                children: [
+                                  // Avatar
+                                  Container(
+                                    width: 44, height: 44,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [color, color.withOpacity(0.5)],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(initial, style: AppTextStyles.orbitron(18, color: Colors.white)),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  // Name + phone
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(gName, style: AppTextStyles.orbitron(13, color: AppColors.textWhite), overflow: TextOverflow.ellipsis),
+                                        if (gPhone.isNotEmpty)
+                                          Text(gPhone, style: AppTextStyles.mono(11, color: AppColors.textSecondary)),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  // Call button
+                                  GestureDetector(
+                                    onTap: gPhone.isNotEmpty ? () => _callGuardian(gPhone) : null,
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 300),
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: gPhone.isNotEmpty
+                                            ? [AppColors.success, const Color(0xFF047857)]
+                                            : [AppColors.bg5, AppColors.bg5],
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: gPhone.isNotEmpty
+                                          ? [BoxShadow(color: AppColors.success.withOpacity(0.35), blurRadius: 8, offset: const Offset(0, 3))]
+                                          : [],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.call_rounded,
+                                            size: 16,
+                                            color: gPhone.isNotEmpty ? Colors.white : AppColors.textMuted,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'CALL',
+                                            style: AppTextStyles.mono(
+                                              12,
+                                              color: gPhone.isNotEmpty ? Colors.white : AppColors.textMuted,
+                                              weight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
+                  );
+                },
               ),
             ),
+
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () { setState(() => _activated = false); Navigator.pop(context); },
+              child: Text("I'M SAFE • CANCEL", style: AppTextStyles.body(14, color: AppColors.textMuted)),
+            ),
+            const SizedBox(height: 28),
           ],
         ),
       ),

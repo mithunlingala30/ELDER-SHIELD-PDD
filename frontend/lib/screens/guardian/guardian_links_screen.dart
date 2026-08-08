@@ -164,8 +164,6 @@ class _GuardianLinksScreenState extends State<GuardianLinksScreen> {
                 stream: FirebaseFirestore.instance
                     .collection('guardian_scans')
                     .where('guardianId', isEqualTo: AuthService().currentUser?.uid)
-                    .orderBy('timestamp', descending: true)
-                    .limit(10)
                     .snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: AppColors.cyan));
@@ -173,7 +171,16 @@ class _GuardianLinksScreenState extends State<GuardianLinksScreen> {
                     return Center(child: Text('Your analysis history will appear here', style: AppTextStyles.body(12, color: AppColors.textMuted)));
                   }
 
-                  return Column(children: snapshot.data!.docs.map((doc) {
+                  final docs = snapshot.data!.docs.toList();
+                  docs.sort((a, b) {
+                    final tA = (a.data() as Map)['timestamp'] as Timestamp?;
+                    final tB = (b.data() as Map)['timestamp'] as Timestamp?;
+                    if (tA == null) return -1;
+                    if (tB == null) return 1;
+                    return tB.compareTo(tA);
+                  });
+
+                  return Column(children: docs.map((doc) {
                     final data = doc.data() as Map<String, dynamic>;
                     final level = data['riskLevel'] == 'DANGEROUS' ? RiskLevel.high : RiskLevel.safe;
                     final ts = data['timestamp'] as Timestamp?;
@@ -220,28 +227,48 @@ class _GuardianLinksScreenState extends State<GuardianLinksScreen> {
                     stream: FirebaseFirestore.instance
                         .collection('users')
                         .doc(elderId)
-                        .collection('alerts')
-                        .where('type', isEqualTo: 'LINK')
-                        .orderBy('timestamp', descending: true)
-                        .limit(10)
+                        .collection('link_scans')
                         .snapshots(),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
                       if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                        return Center(child: Text('No link scans recorded', style: AppTextStyles.body(12, color: AppColors.textMuted)));
+                        return Center(child: Text('No elder link scans recorded', style: AppTextStyles.body(12, color: AppColors.textMuted)));
                       }
                       
-                      return Column(children: snapshot.data!.docs.map((doc) {
+                      final docs = snapshot.data!.docs.toList();
+                      docs.sort((a, b) {
+                        final tA = (a.data() as Map)['timestamp'] as Timestamp?;
+                        final tB = (b.data() as Map)['timestamp'] as Timestamp?;
+                        if (tA == null) return -1;
+                        if (tB == null) return 1;
+                        return tB.compareTo(tA);
+                      });
+
+                      return Column(children: docs.map((doc) {
                         final data = doc.data() as Map<String, dynamic>;
-                        final level = data['riskLevel'] == 'HIGH' || data['riskLevel'] == 'DANGEROUS' ? RiskLevel.high : RiskLevel.safe;
+                        final url = data['url'] as String? ?? 'No URL';
+                        final rStr = data['riskLevel'] as String? ?? 'SAFE';
+                        final level = rStr == 'HIGH' || rStr == 'DANGEROUS' ? RiskLevel.high : (rStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe);
+                        final ts = data['timestamp'] as Timestamp?;
+                        final timeStr = ts != null ? DateFormat('dd MMM, hh:mm a').format(ts.toDate()) : 'Recent';
+
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: CyberCard(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             child: Row(children: [
-                              Expanded(child: Text(data['body'] ?? 'No URL', style: AppTextStyles.mono(11, color: AppColors.cyan), overflow: TextOverflow.ellipsis)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(url, style: AppTextStyles.mono(11, color: AppColors.cyan), overflow: TextOverflow.ellipsis),
+                                    const SizedBox(height: 2),
+                                    Text(timeStr, style: AppTextStyles.mono(9, color: AppColors.textMuted)),
+                                  ],
+                                ),
+                              ),
                               const SizedBox(width: 8),
-                              RiskBadge(label: data['riskLevel'] ?? 'SAFE', level: level),
+                              RiskBadge(label: rStr, level: level),
                             ]),
                           ),
                         );

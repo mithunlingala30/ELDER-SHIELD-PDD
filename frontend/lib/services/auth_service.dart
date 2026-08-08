@@ -47,8 +47,15 @@ class AuthService {
           final random = Random();
           referralCode = 'ES${List.generate(6, (index) => chars[random.nextInt(chars.length)]).join()}';
           userData['referralCode'] = referralCode;
-          userData['guardianPhone'] = guardianPhone;
-          userData['guardianName'] = guardianName;
+          // Store guardians as a list so multiple guardians can be linked
+          if (guardianName != null && guardianName.isNotEmpty) {
+            userData['guardians'] = [
+              {'name': guardianName, 'phone': guardianPhone ?? ''}
+            ];
+            userData['guardianName'] = guardianName; // keep for backward compat
+          } else {
+            userData['guardians'] = [];
+          }
         } else if (role == 'guardian') {
           if (elderReferralCode != null && elderReferralCode.isNotEmpty) {
             // Query only by referralCode to avoid needing a composite Firestore index
@@ -65,11 +72,13 @@ class AuthService {
               userData['monitoredElderName'] = elderDoc.get('name');
               userData['monitoredElderPhone'] = elderDoc.get('phone');
 
-              // Update elder to link to this guardian
+              // Update elder: add this guardian to the guardians list
               await elderDoc.reference.update({
-                'guardianId': user.uid,
+                'guardians': FieldValue.arrayUnion([
+                  {'id': user.uid, 'name': name, 'phone': phone}
+                ]),
+                // Keep guardianName as most-recent for backward compat
                 'guardianName': name,
-                'guardianPhone': phone,
               });
             } else {
               // Auth user created but code invalid — delete the orphaned auth account
@@ -173,11 +182,16 @@ class AuthService {
       'monitoredElderPhone': elderDoc.get('phone'),
     });
 
-    // Update elder
+    final gName = guardianDoc.get('name') as String;
+    final gPhone = guardianDoc.get('phone') as String;
+
+    // Update elder: add this guardian to the guardians list (supports multiple)
     await elderDoc.reference.update({
-      'guardianId': user.uid,
-      'guardianName': guardianDoc.get('name'),
-      'guardianPhone': guardianDoc.get('phone'),
+      'guardians': FieldValue.arrayUnion([
+        {'id': user.uid, 'name': gName, 'phone': gPhone}
+      ]),
+      // Keep guardianName as most-recent for backward compat
+      'guardianName': gName,
     });
   }
 }

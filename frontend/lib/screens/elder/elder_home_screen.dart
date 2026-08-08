@@ -122,12 +122,20 @@ class _HomeTab extends StatelessWidget {
         stream: FirebaseFirestore.instance.collection('users').doc(user?.uid).snapshots(),
         builder: (context, snapshot) {
           String name = "User";
-          String guardianName = "No Guardian";
           if (snapshot.hasData && snapshot.data!.exists) {
             final data = snapshot.data!.data() as Map<String, dynamic>?;
             name = data?['name'] ?? "User";
-            guardianName = data?['guardianName'] ?? "No Guardian";
           }
+
+          return StreamBuilder<QuerySnapshot>(
+            stream: user?.uid != null
+              ? FirebaseFirestore.instance
+                  .collection('users')
+                  .where('monitoredElderId', isEqualTo: user!.uid)
+                  .snapshots()
+              : const Stream.empty(),
+            builder: (context, guardianSnap) {
+              final guardianDocs = guardianSnap.data?.docs ?? [];
 
           return SafeArea(
             child: CustomScrollView(
@@ -233,38 +241,84 @@ class _HomeTab extends StatelessWidget {
                         ),
                         const SizedBox(height: 32),
                         
-                        // Guardian Info Card
+                        // ── Guardian Card(s) — live query ──
                         GlassCard(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                           borderColor: AppColors.primary.withOpacity(0.3),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 50, height: 50,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(colors: [AppColors.primary, AppColors.secondary]),
-                                  borderRadius: BorderRadius.circular(15),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(guardianName.isNotEmpty ? guardianName[0].toUpperCase() : 'G', style: AppTextStyles.heading(18)),
+                          child: guardianDocs.isEmpty
+                            ? Row(
+                                children: [
+                                  Container(
+                                    width: 46, height: 46,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withOpacity(0.15),
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: const Icon(Icons.person_add_rounded, color: AppColors.primary, size: 22),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('CONNECTED GUARDIAN', style: AppTextStyles.mono(10, color: AppColors.primary, weight: FontWeight.bold)),
+                                        const SizedBox(height: 2),
+                                        Text('No Guardian Linked', style: AppTextStyles.heading(15, color: AppColors.textSecondary)),
+                                        Text('Share your referral code to invite a guardian', style: AppTextStyles.mono(10, color: AppColors.textMuted)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    guardianDocs.length == 1
+                                      ? 'CONNECTED GUARDIAN'
+                                      : 'CONNECTED GUARDIANS (${guardianDocs.length})',
+                                    style: AppTextStyles.mono(10, color: AppColors.primary, weight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ...guardianDocs.asMap().entries.map((entry) {
+                                    final idx = entry.key;
+                                    final data = entry.value.data() as Map<String, dynamic>;
+                                    final gName = data['name'] as String? ?? 'Guardian';
+                                    final gPhone = data['phone'] as String? ?? '';
+                                    return Column(
+                                      children: [
+                                        if (idx > 0) const Divider(height: 16, color: Color(0x22FFFFFF)),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 42, height: 42,
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(colors: [AppColors.primary, AppColors.secondary]),
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: Text(gName.isNotEmpty ? gName[0].toUpperCase() : 'G', style: AppTextStyles.heading(16)),
+                                            ),
+                                            const SizedBox(width: 14),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(gName, style: AppTextStyles.heading(15)),
+                                                  if (gPhone.isNotEmpty)
+                                                    Text(gPhone, style: AppTextStyles.mono(11, color: AppColors.textSecondary)),
+                                                ],
+                                              ),
+                                            ),
+                                            const Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 18),
+                                          ],
+                                        ),
+                                      ],
+                                    );
+                                  }),
+                                ],
                               ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('CONNECTED GUARDIAN', style: AppTextStyles.mono(10, color: AppColors.primary, weight: FontWeight.bold)),
-                                    const SizedBox(height: 2),
-                                    Text(guardianName, style: AppTextStyles.heading(16)),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.phone_in_talk_rounded, color: AppColors.primary),
-                                onPressed: () {},
-                              ),
-                            ],
-                          ),
                         ),
                         const SizedBox(height: 24),
                         
@@ -308,11 +362,15 @@ class _HomeTab extends StatelessWidget {
               ],
             ),
           );
-        },
+            }, // end guardian StreamBuilder builder
+          ); // end StreamBuilder<QuerySnapshot>
+        }, // end profile StreamBuilder builder
       ),
     );
   }
 }
+
+
 
 /// Shows the 3 most recent messages directly from device SMS inbox, with Firestore fallback
 class _RecentSmsList extends StatefulWidget {
@@ -393,7 +451,7 @@ class _RecentSmsListState extends State<_RecentSmsList> {
           .doc(user.uid)
           .collection('alerts')
           .orderBy('timestamp', descending: true)
-          .limit(3)
+          .limit(10)
           .snapshots(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -402,14 +460,25 @@ class _RecentSmsListState extends State<_RecentSmsList> {
         if (!snap.hasData || snap.data!.docs.isEmpty) {
           return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
         }
-        final docs = snap.data!.docs;
+        // Filter out non-SMS alerts (SOS, Link Scanner, System alerts)
+        final smsDocs = snap.data!.docs.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          final type = data['type'] as String? ?? '';
+          final sender = data['sender'] as String? ?? '';
+          return type != 'SOS' && type != 'LINK' && type != 'SYSTEM' && sender != 'EMERGENCY SYSTEM' && sender != 'URL Scanner';
+        }).take(3).toList();
+
+        if (smsDocs.isEmpty) {
+          return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+        }
+
         return ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: docs.length,
+          itemCount: smsDocs.length,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (_, i) {
-            final data = docs[i].data() as Map<String, dynamic>;
+            final data = smsDocs[i].data() as Map<String, dynamic>;
             final rStr = data['riskLevel'] as String? ?? 'SAFE';
             final risk = rStr == 'HIGH' ? RiskLevel.high : rStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe;
             return SMSCard(

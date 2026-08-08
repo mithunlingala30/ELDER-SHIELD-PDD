@@ -15,7 +15,7 @@ service cloud.firestore {
       // on another user's document (happens during guardian registration)
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['guardianId', 'guardianName', 'guardianPhone']);
+           .hasOnly(['guardianId', 'guardianName', 'guardianPhone', 'guardians']);
 
       // ── Alerts subcollection (user-scoped messages) ─────────
       match /alerts/{alertId} {
@@ -23,6 +23,17 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
 
         // A linked guardian can read their elder's alerts
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.monitoredElderId == userId;
+      }
+
+      // ── Link Scans subcollection ────────────────────────────
+      match /link_scans/{scanId} {
+        // The elder themselves can read/write their own link scans
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+
+        // A linked guardian can read their elder's link scans
         allow read: if request.auth != null
           && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.monitoredElderId == userId;

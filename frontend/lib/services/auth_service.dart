@@ -1,10 +1,15 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:math';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    serverClientId: '777137635093-r29p1rk2gkgepfgfttgvve8ha3nh6ndg.apps.googleusercontent.com',
+  );
 
   // Get current user
   User? get currentUser => _auth.currentUser;
@@ -142,8 +147,96 @@ class AuthService {
     }
   }
 
+  // Sign in with Google
+  Future<UserCredential?> signInWithGoogle() async {
+    try {
+      UserCredential result;
+
+      if (kIsWeb) {
+        // On Web, use Firebase Auth's native popup provider
+        final GoogleAuthProvider googleProvider = GoogleAuthProvider();
+        result = await _auth.signInWithPopup(googleProvider);
+      } else {
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        if (googleUser == null) return null; // User cancelled
+
+        final GoogleSignInAuthentication googleAuth =
+            await googleUser.authentication;
+
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        result = await _auth.signInWithCredential(credential);
+      }
+
+      final User? user = result.user;
+
+      if (user != null) {
+        // Check if user profile already exists in Firestore
+        final doc = await _db.collection('users').doc(user.uid).get();
+        if (!doc.exists) {
+          // New Google user — create a profile with default 'elder' role
+          const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+          final random = Random();
+          final referralCode =
+              'ES${List.generate(6, (index) => chars[random.nextInt(chars.length)]).join()}';
+
+          await _db.collection('users').doc(user.uid).set({
+            'uid': user.uid,
+            'name': user.displayName ?? 'ElderShield User',
+            'email': user.email ?? '',
+            'phone': '',
+            'role': 'elder',
+            'referralCode': referralCode,
+            'guardians': [],
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+      return result;
+    } catch (e) {
+      final errString = e.toString();
+
+      // Native plugin missing
+      if (errString.contains('MissingPluginException')) {
+        throw 'Google Sign-In native plugin is not loaded yet. Please fully stop and restart your app (flutter run / rebuild).';
+      }
+
+      // Web popup cancelled by user
+      if (errString.contains('popup_closed_by_user') ||
+          errString.contains('popup-closed-by-user')) {
+        return null; // User cancelled sign-in
+      }
+
+      // Handle Firebase Auth exceptions with clean messages
+      if (e is FirebaseAuthException) {
+        if (e.code == 'popup-closed-by-user') return null;
+        throw e.message ?? 'Authentication failed (${e.code}).';
+      }
+
+      if (e is String) rethrow;
+
+      if (e is Exception) {
+        final msg = errString.replaceFirst('Exception: ', '');
+        throw msg;
+      }
+
+      // Handle Dart Errors (AssertionError, TypeError, UnimplementedError) or Object instances
+      if (errString.isNotEmpty && !errString.startsWith('Instance of')) {
+        throw errString;
+      }
+
+      throw 'Google sign-in failed. Please try again.';
+    }
+  }
+
   // Sign out
   Future<void> signOut() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     await _auth.signOut();
   }
 

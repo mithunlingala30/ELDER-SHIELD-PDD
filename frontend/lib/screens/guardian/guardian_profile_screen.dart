@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../services/auth_service.dart';
+import '../auth/role_selection_screen.dart';
 
 class GuardianProfileScreen extends StatelessWidget {
   const GuardianProfileScreen({super.key});
@@ -127,13 +129,39 @@ class GuardianProfileScreen extends StatelessWidget {
                 const Divider(height: 1, color: AppColors.border),
                 _ActionRow(Icons.help_outline_rounded, 'Help & support'),
                 const Divider(height: 1, color: AppColors.border),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Row(children: [
-                    const Icon(Icons.logout_rounded, color: AppColors.red, size: 20),
-                    const SizedBox(width: 12),
-                    Text('Sign out', style: AppTextStyles.body(15, color: AppColors.red)),
-                  ]),
+                GestureDetector(
+                  onTap: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        backgroundColor: AppColors.bg4,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        title: Text('SIGN OUT?', style: AppTextStyles.orbitron(16, color: AppColors.red)),
+                        content: Text('Are you sure you want to sign out?', style: AppTextStyles.body(14)),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: AppTextStyles.mono(12, color: AppColors.textSecondary))),
+                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SIGN OUT', style: AppTextStyles.mono(12, color: AppColors.red))),
+                        ],
+                      ),
+                    );
+                    if (confirm == true) {
+                      await AuthService().signOut();
+                      if (context.mounted) {
+                        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          (_) => false,
+                        );
+                      }
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: Row(children: [
+                      const Icon(Icons.logout_rounded, color: AppColors.red, size: 20),
+                      const SizedBox(width: 12),
+                      Text('Sign out', style: AppTextStyles.body(15, color: AppColors.red)),
+                    ]),
+                  ),
                 ),
               ]),
             ),

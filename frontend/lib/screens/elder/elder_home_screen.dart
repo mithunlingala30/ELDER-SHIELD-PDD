@@ -8,6 +8,8 @@ import '../../widgets/common_widgets.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/nav_bar.dart';
 import '../../services/auth_service.dart';
+import '../../services/sms_service.dart';
+import '../../services/sms_monitor_service.dart';
 import 'sms_inbox_screen.dart';
 import 'sms_detail_screen.dart';
 import 'link_scanner_screen.dart';
@@ -31,6 +33,14 @@ class _ElderHomeScreenState extends State<ElderHomeScreen> {
     super.initState();
     // Auto-sync all SMS to Firestore as soon as the elder logs in
     _syncAllSmsToFirestore();
+    
+    // Ensure background SMS monitoring is active for top-bar status alerts
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final notifProvider = Provider.of<NotificationProvider>(context, listen: false);
+        SmsMonitorService().startMonitoring(notifProvider);
+      }
+    });
   }
 
   /// Reads up to 100 SMS from device inbox and saves them all to
@@ -148,14 +158,15 @@ class _HomeTab extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('WELCOME BACK,', style: AppTextStyles.mono(12, color: AppColors.primary, weight: FontWeight.bold).copyWith(letterSpacing: 2)),
-                                Text(name.toUpperCase(), style: AppTextStyles.heading(28)),
-                              ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('WELCOME BACK,', style: AppTextStyles.mono(12, color: AppColors.primary, weight: FontWeight.bold).copyWith(letterSpacing: 2)),
+                                  Text(name.toUpperCase(), style: AppTextStyles.heading(28), overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
                             ),
-                            const Spacer(),
                             // Sync indicator
                             if (syncing)
                               Padding(
@@ -429,13 +440,22 @@ class _RecentSmsListState extends State<_RecentSmsList> {
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (_, i) {
           final m = _messages[i];
-          final risk = _getRisk(m.body ?? '');
+          final sender = m.sender ?? 'Unknown';
+          final body = m.body ?? '';
+          final score = SmsService.calculateRiskScore(sender, body);
+          final risk = score >= 70
+              ? RiskLevel.high
+              : score >= 35
+                  ? RiskLevel.suspicious
+                  : RiskLevel.safe;
+
           return SMSCard(
-            sender: m.sender ?? 'Unknown',
-            preview: m.body ?? '',
-            riskScore: risk == RiskLevel.high ? 92 : risk == RiskLevel.suspicious ? 65 : 10,
+            sender: sender,
+            preview: body,
+            riskScore: score,
             riskLevel: risk,
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: m))),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: m))),
           );
         },
       );
@@ -479,14 +499,28 @@ class _RecentSmsListState extends State<_RecentSmsList> {
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (_, i) {
             final data = smsDocs[i].data() as Map<String, dynamic>;
-            final rStr = data['riskLevel'] as String? ?? 'SAFE';
-            final risk = rStr == 'HIGH' ? RiskLevel.high : rStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe;
+            final sender = data['sender'] as String? ?? 'Unknown';
+            final body = data['body'] as String? ?? '';
+            final score = (data['riskScore'] as num?)?.toInt() ?? SmsService.calculateRiskScore(sender, body);
+            final risk = score >= 70
+                ? RiskLevel.high
+                : score >= 35
+                    ? RiskLevel.suspicious
+                    : RiskLevel.safe;
+
+            final smsMsg = SmsMessage.fromJson({
+              'address': sender,
+              'body': body,
+              'date': (data['timestamp'] as Timestamp?)?.millisecondsSinceEpoch,
+            });
+
             return SMSCard(
-              sender: data['sender'] ?? 'Unknown',
-              preview: data['body'] ?? '',
-              riskScore: risk == RiskLevel.high ? 92 : risk == RiskLevel.suspicious ? 65 : 10,
+              sender: sender,
+              preview: body,
+              riskScore: score,
               riskLevel: risk,
-              onTap: () {},
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: smsMsg))),
             );
           },
         );

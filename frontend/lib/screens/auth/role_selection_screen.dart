@@ -194,7 +194,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 const SizedBox(height: 16),
                 Text('CREATE ACCOUNT', style: AppTextStyles.heading(28, weight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                Text('Step 1 of 3: Identity Verification', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 2)),
+                Text('Step 1 of 2: Your Details', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 2)),
                 const SizedBox(height: 24),
                 
                 GlassCard(
@@ -238,14 +238,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       ),
                       const SizedBox(height: 32),
                       CyberButton(
-                        label: 'NEXT: VERIFY OTP →',
+                        label: 'NEXT: SET UP GUARDIAN →',
                         onTap: () {
                           final email = _email.text.trim();
                           if (email.isEmpty || _pass.text.isEmpty || _name.text.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all fields')));
                             return;
                           }
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => OtpScreen(registrationData: {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => GuardianSetupScreen(registrationData: {
                             'name': _name.text.trim(),
                             'phone': _phone.text.trim(),
                             'email': email,
@@ -299,117 +299,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 }
 
-// ── OTP Verification ──────────────────────────────────────────
-class OtpScreen extends StatefulWidget {
-  final Map<String, dynamic> registrationData;
-  const OtpScreen({super.key, required this.registrationData});
-  @override
-  State<OtpScreen> createState() => _OtpScreenState();
-}
 
-class _OtpScreenState extends State<OtpScreen> {
-  final List<TextEditingController> _otp =
-      List.generate(6, (_) => TextEditingController());
-  int _seconds = 45;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg2,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                  icon:
-                      const Icon(Icons.arrow_back, color: AppColors.textWhite),
-                  onPressed: () => Navigator.pop(context)),
-              const SizedBox(height: 16),
-              Text('VERIFY YOUR NUMBER',
-                  style: AppTextStyles.orbitron(22, weight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text('OTP sent to ${widget.registrationData['phone']}',
-                  style: AppTextStyles.mono(13, color: AppColors.cyan)),
-              const SizedBox(height: 36),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(
-                    6,
-                    (i) => SizedBox(
-                          width: 48,
-                          height: 58,
-                          child: TextField(
-                            controller: _otp[i],
-                            maxLength: 1,
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.orbitron(22),
-                            decoration: InputDecoration(
-                              counterText: '',
-                              filled: true,
-                              fillColor: AppColors.bg5,
-                              border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: const BorderSide(
-                                      color: AppColors.border)),
-                              focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: const BorderSide(
-                                      color: AppColors.cyan, width: 1.5)),
-                            ),
-                            onChanged: (v) {
-                              if (v.isNotEmpty && i < 5)
-                                FocusScope.of(context).nextFocus();
-                            },
-                          ),
-                        )),
-              ),
-              const SizedBox(height: 16),
-              Center(
-                  child: Text('Resend in 00:$_seconds',
-                      style:
-                          AppTextStyles.mono(12, color: AppColors.textMuted))),
-              const SizedBox(height: 36),
-              CyberButton(
-                label: 'VERIFY →',
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => GuardianSetupScreen(
-                            registrationData: widget.registrationData))),
-              ),
-              const SizedBox(height: 20),
-              // Warning card
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.bg4,
-                  borderRadius: BorderRadius.circular(12),
-                  border: const Border(
-                      left: BorderSide(color: AppColors.cyan, width: 3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.shield_rounded,
-                        color: AppColors.cyan, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text(
-                            'ElderShield will NEVER ask for your OTP. Only enter OTPs from banks you trust.',
-                            style: AppTextStyles.body(13,
-                                color: AppColors.textSecondary))),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 // ── Guardian Setup ────────────────────────────────────────────
 class GuardianSetupScreen extends StatefulWidget {
@@ -722,6 +612,41 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   bool _loading = false;
+  bool _googleLoading = false;
+
+  Future<void> _loginWithGoogle() async {
+    setState(() => _googleLoading = true);
+    try {
+      final creds = await AuthService().signInWithGoogle();
+      if (creds == null) return; // user cancelled
+      if (!mounted) return;
+      final profile = await AuthService().getUserProfile(creds.user!.uid);
+      if (mounted) {
+        final profileData = profile.data() as Map<String, dynamic>?;
+        if (profile.exists && profileData?['role'] == 'guardian') {
+          Navigator.pushReplacement(context,
+              MaterialPageRoute(builder: (_) => const GuardianHomeScreen()));
+        } else {
+          Navigator.pushReplacement(context,
+              MaterialPageRoute(builder: (_) => const ElderHomeScreen()));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString(),
+                style: AppTextStyles.body(14, color: AppColors.textWhite)),
+            backgroundColor: AppColors.red.withOpacity(0.9),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
 
   Future<void> _login() async {
     final email = _email.text.trim();
@@ -741,7 +666,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (creds?.user != null) {
         final profile = await AuthService().getUserProfile(creds!.user!.uid);
         if (mounted) {
-          if (profile.exists && profile.get('role') == 'guardian') {
+          final profileData = profile.data() as Map<String, dynamic>?;
+          if (profile.exists && profileData?['role'] == 'guardian') {
             Navigator.pushReplacement(context,
                 MaterialPageRoute(builder: (_) => const GuardianHomeScreen()));
           } else {
@@ -847,11 +773,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 32),
                   
+                  if (_googleLoading)
+                    const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  else
                   CyberButton(
                     label: 'CONTINUE WITH GOOGLE',
                     type: CyberButtonType.ghost,
                     icon: Icons.g_mobiledata_rounded,
-                    onTap: () {},
+                    onTap: _loginWithGoogle,
                   ),
                   const SizedBox(height: 24),
                   GestureDetector(

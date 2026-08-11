@@ -48,7 +48,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       if (user != null) {
         final profile = await AuthService().getUserProfile(user.uid);
         if (mounted) {
-          if (profile.exists && profile.get('role') == 'guardian') {
+          final profileData = profile.data() as Map<String, dynamic>?;
+          if (profile.exists && profileData?['role'] == 'guardian') {
             Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => GuardianHomeScreen()));
           } else {
             Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ElderHomeScreen()));

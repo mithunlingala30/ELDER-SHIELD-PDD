@@ -17,9 +17,7 @@ class ElderSettingsScreen extends StatefulWidget {
 }
 
 class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
-  String _alertSensitivity = 'Medium';
-  String _alertGuardianFor = 'High Risk Only';
-  String _textSize = 'Large';
+
 
   void _showEditProfileDialog(BuildContext context, String currentName, String currentPhone) {
     final nameCtrl = TextEditingController(text: currentName);
@@ -90,50 +88,6 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
     );
   }
 
-  void _showOptionPicker(BuildContext context, String title, List<String> options, String current, ValueChanged<String> onSelect) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.bg3,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textMuted, borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 16),
-            Text(title, style: AppTextStyles.orbitron(16, color: AppColors.cyan)),
-            const SizedBox(height: 16),
-            ...options.map((opt) => GestureDetector(
-              onTap: () {
-                onSelect(opt);
-                Navigator.pop(ctx);
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: opt == current ? AppColors.cyan.withOpacity(0.1) : AppColors.bg5,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: opt == current ? AppColors.cyan : AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    Text(opt, style: AppTextStyles.body(15, color: opt == current ? AppColors.cyan : AppColors.textWhite)),
-                    const Spacer(),
-                    if (opt == current) const Icon(Icons.check_circle_rounded, color: AppColors.cyan, size: 20),
-                  ],
-                ),
-              ),
-            )),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
 
   void _showGuardiansSheet(BuildContext context, String elderId) {
     showModalBottomSheet(
@@ -253,29 +207,91 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
             return SingleChildScrollView(
               child: Column(
                 children: [
-                  // Profile card
+                  // ── Premium Profile Banner ─────────────────────────────
                   Container(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                    color: AppColors.bg3,
-                    child: Row(children: [
-                      Text('SETTINGS', style: AppTextStyles.orbitron(18, weight: FontWeight.w700)),
-                      const Spacer(),
-                      CircleAvatar(backgroundColor: AppColors.cyan.withOpacity(0.15), child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: AppTextStyles.orbitron(14, color: AppColors.cyan))),
-                    ]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      GestureDetector(
-                        onTap: () => _showEditProfileDialog(context, name, phone),
-                        child: CyberCard(
+                    width: double.infinity,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF0F172A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Text('SETTINGS', style: AppTextStyles.orbitron(18, weight: FontWeight.w700)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: AppColors.success.withOpacity(0.35)),
+                            ),
+                            child: Row(children: [
+                              Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle)),
+                              const SizedBox(width: 6),
+                              Text('PROTECTED', style: AppTextStyles.mono(9, color: AppColors.success, weight: FontWeight.bold)),
+                            ]),
+                          ),
+                        ]),
+                        const SizedBox(height: 24),
+                        GestureDetector(
+                          onTap: () => _showEditProfileDialog(context, name, phone),
                           child: Row(children: [
-                            Container(width: 56, height: 56, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.cyan, width: 2), color: AppColors.cyan.withOpacity(0.1)),
-                              child: const Icon(Icons.person_rounded, color: AppColors.cyan, size: 28)),
-                            const SizedBox(width: 14),
+                            // Glowing avatar
+                            Stack(children: [
+                              Container(
+                                width: 72, height: 72,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  boxShadow: [BoxShadow(color: AppColors.cyan.withOpacity(0.35), blurRadius: 20, spreadRadius: 2)],
+                                ),
+                              ),
+                              Container(
+                                width: 72, height: 72,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [AppColors.primary.withOpacity(0.4), AppColors.secondary.withOpacity(0.3)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  border: Border.all(color: AppColors.cyan, width: 2),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                    style: AppTextStyles.orbitron(28, color: AppColors.textWhite, weight: FontWeight.w800),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                bottom: 0, right: 0,
+                                child: Container(
+                                  width: 22, height: 22,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.bg2,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: AppColors.cyan.withOpacity(0.5), width: 1.5),
+                                  ),
+                                  child: const Icon(Icons.edit_rounded, size: 12, color: AppColors.cyan),
+                                ),
+                              ),
+                            ]),
+                            const SizedBox(width: 18),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(name, style: AppTextStyles.orbitron(16)),
-                              Text(phone, style: AppTextStyles.mono(12, color: AppColors.cyan)),
+                              Text(name, style: AppTextStyles.heading(20)),
+                              const SizedBox(height: 3),
+                              Row(children: [
+                                const Icon(Icons.phone_rounded, size: 13, color: AppColors.textSecondary),
+                                const SizedBox(width: 5),
+                                Text(phone, style: AppTextStyles.mono(13, color: AppColors.cyan)),
+                              ]),
+                              const SizedBox(height: 8),
                               if (referralCode.isNotEmpty)
                                 GestureDetector(
                                   onTap: () {
@@ -289,93 +305,122 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
                                       ),
                                     );
                                   },
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.amber.withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(color: AppColors.amber.withOpacity(0.3)),
-                                          ),
-                                          child: Text('REF: $referralCode', style: AppTextStyles.mono(9, color: AppColors.amber, weight: FontWeight.bold)),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(Icons.copy_rounded, size: 12, color: AppColors.amber.withOpacity(0.7)),
-                                      ],
+                                  child: Row(children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.amber.withOpacity(0.12),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: AppColors.amber.withOpacity(0.35)),
+                                      ),
+                                      child: Text('REF: $referralCode', style: AppTextStyles.mono(9, color: AppColors.amber, weight: FontWeight.bold)),
                                     ),
-                                  ),
+                                    const SizedBox(width: 6),
+                                    Icon(Icons.copy_rounded, size: 13, color: AppColors.amber.withOpacity(0.7)),
+                                  ]),
                                 ),
                             ])),
-                            Text('EDIT →', style: AppTextStyles.mono(11, color: AppColors.cyan)),
                           ]),
                         ),
+                      ],
+                    ),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+                      // ── Security Overview Card ──────────────────────────
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [AppColors.primary.withOpacity(0.12), AppColors.bg3],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.primary.withOpacity(0.25), width: 1.2),
+                          boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.08), blurRadius: 20)],
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            const Icon(Icons.security_rounded, color: AppColors.primary, size: 18),
+                            const SizedBox(width: 8),
+                            Text('SECURITY OVERVIEW', style: AppTextStyles.orbitron(12, color: AppColors.primary, weight: FontWeight.w700)),
+                          ]),
+                          const SizedBox(height: 16),
+                          Row(children: [
+                            _SecurityStat(
+                              icon: Icons.shield_rounded,
+                              label: 'Status',
+                              value: 'Active',
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: 12),
+                            _SecurityStat(
+                              icon: Icons.supervisor_account_rounded,
+                              label: 'Guardians',
+                              value: guardianCount == 0 ? 'None' : '$guardianCount',
+                              color: guardianCount == 0 ? AppColors.warning : AppColors.cyan,
+                            ),
+                            const SizedBox(width: 12),
+                            _SecurityStat(
+                              icon: Icons.verified_user_rounded,
+                              label: 'Protection',
+                              value: '24/7',
+                              color: AppColors.primary,
+                            ),
+                          ]),
+                        ]),
                       ),
                       const SizedBox(height: 24),
 
-                      _SettingsSection(title: 'SECURITY', items: [
-                        _ToggleItem('SMS Auto-Scan', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('SMS Auto-Scan ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
-                        _ToggleItem('Link Scanner', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link Scanner ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
-                        _ToggleItem('OTP Alert Mode', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('OTP Alert Mode ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
-                        _ArrowItem('Alert Sensitivity', _alertSensitivity, onTap: () {
-                          _showOptionPicker(context, 'ALERT SENSITIVITY', ['Low', 'Medium', 'High', 'Maximum'], _alertSensitivity, (v) => setState(() => _alertSensitivity = v));
-                        }),
-                      ]),
-                      const SizedBox(height: 20),
-
-                      _SettingsSection(title: 'GUARDIAN', items: [
-                        _ArrowItem(
-                          'My Guardians',
-                          guardianCount == 0 ? 'None linked' : '$guardianCount linked',
+                      // ── Guardian Section ────────────────────────────────
+                      _SectionHeader(title: 'GUARDIAN', icon: Icons.supervisor_account_rounded, color: AppColors.cyan),
+                      const SizedBox(height: 10),
+                      _StyledCard(children: [
+                        _IconArrowItem(
+                          icon: Icons.verified_user_rounded,
+                          iconColor: AppColors.cyan,
+                          label: 'My Guardians',
+                          subtitle: 'People watching over you',
+                          value: guardianCount == 0 ? 'None linked' : '$guardianCount linked',
+                          valueColor: guardianCount == 0 ? AppColors.warning : AppColors.success,
                           onTap: () => _showGuardiansSheet(context, user!.uid),
                         ),
-                        _ArrowItem('Alert guardian for', _alertGuardianFor, onTap: () {
-                          _showOptionPicker(context, 'ALERT GUARDIAN FOR', ['All Messages', 'High Risk Only', 'High + Suspicious', 'SOS Only'], _alertGuardianFor, (v) => setState(() => _alertGuardianFor = v));
-                        }),
-                        _ToggleItem('Share location on SOS', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Location sharing on SOS ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
                       ]),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 24),
 
-                      _SettingsSection(title: 'NOTIFICATIONS', items: [
-                        _ToggleItem('Push notifications', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Push notifications ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
-                        _ToggleItem('Sound alerts', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sound alerts ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
-                        _ToggleItem('Vibration', true, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Vibration ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
+                      // ── App Section ─────────────────────────────────────
+                      _SectionHeader(title: 'APP', icon: Icons.apps_rounded, color: AppColors.primary),
+                      const SizedBox(height: 10),
+                      _StyledCard(children: [
+                        _IconArrowItem(
+                          icon: Icons.lock_outline_rounded,
+                          iconColor: AppColors.primary,
+                          label: 'Privacy Policy',
+                          subtitle: 'How we protect your data',
+                          value: '',
+                          valueColor: AppColors.textMuted,
+                          onTap: () => _showPrivacyPolicy(context),
+                        ),
+                        const Divider(height: 1, color: AppColors.border, indent: 56, endIndent: 16),
+                        _IconArrowItem(
+                          icon: Icons.info_outline_rounded,
+                          iconColor: AppColors.secondary,
+                          label: 'App Version',
+                          subtitle: 'ElderShield v1.0.0',
+                          value: 'v1.0.0',
+                          valueColor: AppColors.textMuted,
+                          onTap: () => _showAppVersion(context),
+                        ),
                       ]),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 24),
 
-                      _SettingsSection(title: 'APPEARANCE', items: [
-                        _ArrowItem('Text size', _textSize, onTap: () {
-                          _showOptionPicker(context, 'TEXT SIZE', ['Small', 'Medium', 'Large', 'Extra Large'], _textSize, (v) => setState(() => _textSize = v));
-                        }),
-                        _ToggleItem('High contrast mode', false, onChanged: (v) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('High contrast mode ${v ? "enabled" : "disabled"}'), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 1)));
-                        }),
-                      ]),
-                      const SizedBox(height: 20),
-
-                      _SettingsSection(title: 'APP', items: [
-                        _ArrowItem('Language', 'English', onTap: () {
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => const LanguageScreen()));
-                        }),
-                        _ArrowItem('Privacy Policy', '', onTap: () => _showPrivacyPolicy(context)),
-                        _ArrowItem('App version', 'v1.0.0', onTap: () => _showAppVersion(context)),
-                        _SignOutItem(onTap: () async {
+                      // ── Sign Out ─────────────────────────────────────────
+                      GestureDetector(
+                        onTap: () async {
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
@@ -392,12 +437,29 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
                           if (confirm == true) {
                             await AuthService().signOut();
                             if (context.mounted) {
-                              Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+                              Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                (_) => false,
+                              );
                             }
                           }
-                        }),
-                      ]),
-                      const SizedBox(height: 30),
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                          decoration: BoxDecoration(
+                            color: AppColors.red.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.red.withOpacity(0.3), width: 1.2),
+                          ),
+                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            const Icon(Icons.logout_rounded, color: AppColors.red, size: 20),
+                            const SizedBox(width: 10),
+                            Text('SIGN OUT', style: AppTextStyles.orbitron(13, color: AppColors.red, weight: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
+                      const SizedBox(height: 32),
                     ]),
                   ),
                 ],
@@ -411,6 +473,8 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
     );
   }
 }
+
+// ── Settings helper widgets ──────────────────────────────────
 
 class _SettingsSection extends StatelessWidget {
   final String title;
@@ -491,6 +555,113 @@ class _SignOutItem extends StatelessWidget {
         const Icon(Icons.logout_rounded, color: AppColors.red, size: 20),
         const SizedBox(width: 10),
         Text('Sign out', style: AppTextStyles.body(15, color: AppColors.red)),
+      ]),
+    ),
+  );
+}
+
+// ── Section header with accent icon bar ──────────────────────
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color color;
+  const _SectionHeader({required this.title, required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    Container(width: 3, height: 18, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+    const SizedBox(width: 8),
+    Icon(icon, color: color, size: 15),
+    const SizedBox(width: 6),
+    Text(title, style: AppTextStyles.mono(11, color: color, weight: FontWeight.bold).copyWith(letterSpacing: 2)),
+  ]);
+}
+
+// ── Styled card container ─────────────────────────────────────
+class _StyledCard extends StatelessWidget {
+  final List<Widget> children;
+  const _StyledCard({required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: AppColors.bg3,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Column(children: children),
+  );
+}
+
+// ── Icon + Arrow row ──────────────────────────────────────────
+class _IconArrowItem extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String subtitle;
+  final String value;
+  final Color valueColor;
+  final VoidCallback? onTap;
+  const _IconArrowItem({
+    required this.icon, required this.iconColor,
+    required this.label, required this.subtitle,
+    required this.value, required this.valueColor,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(children: [
+        Container(
+          width: 38, height: 38,
+          decoration: BoxDecoration(
+            color: iconColor.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: iconColor.withOpacity(0.25)),
+          ),
+          child: Icon(icon, color: iconColor, size: 18),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: AppTextStyles.body(15)),
+          if (subtitle.isNotEmpty) Text(subtitle, style: AppTextStyles.mono(11, color: AppColors.textMuted)),
+        ])),
+        if (value.isNotEmpty) ...[  
+          Text(value, style: AppTextStyles.mono(12, color: valueColor)),
+          const SizedBox(width: 6),
+        ],
+        Icon(Icons.chevron_right_rounded, color: AppColors.textMuted.withOpacity(0.6), size: 20),
+      ]),
+    ),
+  );
+}
+
+// ── Security stat tile ────────────────────────────────────────
+class _SecurityStat extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+  const _SecurityStat({required this.icon, required this.label, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Column(children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(height: 6),
+        Text(value, style: AppTextStyles.orbitron(13, color: Colors.white, weight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(label, style: AppTextStyles.body(10, color: color)),
       ]),
     ),
   );

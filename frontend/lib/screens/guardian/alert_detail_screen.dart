@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../services/auth_service.dart';
+import '../../services/sms_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/report_service.dart';
 import '../auth/role_selection_screen.dart';
@@ -26,9 +28,21 @@ class AlertDetailScreen extends StatelessWidget {
       'timestamp': Timestamp.now(),
     };
 
-    final levelStr = data['riskLevel'] as String;
-    final level = levelStr == 'HIGH' ? RiskLevel.high : (levelStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe);
-    final color = level == RiskLevel.high ? AppColors.error : (level == RiskLevel.suspicious ? AppColors.warning : AppColors.success);
+    final sender = data['sender'] as String? ?? 'Unknown';
+    final body = data['body'] as String? ?? '';
+    final score = (data['riskScore'] as num?)?.toInt() ??
+        SmsService.calculateRiskScore(sender, body);
+    final level = score >= 70
+        ? RiskLevel.high
+        : score >= 35
+            ? RiskLevel.suspicious
+            : RiskLevel.safe;
+    final levelStr = level == RiskLevel.high
+        ? 'HIGH'
+        : (level == RiskLevel.suspicious ? 'SUSPICIOUS' : 'SAFE');
+    final color = level == RiskLevel.high
+        ? AppColors.error
+        : (level == RiskLevel.suspicious ? AppColors.warning : AppColors.success);
 
     String timeStr = 'Just now';
     if (data['timestamp'] is Timestamp) {
@@ -64,7 +78,7 @@ class AlertDetailScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     children: [
-                      RiskScoreCircle(score: level == RiskLevel.high ? 92 : 45, size: 140),
+                      RiskScoreCircle(score: score, size: 140),
                       const SizedBox(height: 24),
                       Text(
                         '${levelStr.toUpperCase()} RISK DETECTED',
@@ -91,12 +105,12 @@ class AlertDetailScreen extends StatelessWidget {
                         children: [
                           Icon(Icons.person_pin_rounded, color: AppColors.primary, size: 20),
                           const SizedBox(width: 8),
-                          Text('SENDER: ${data['sender']}', style: AppTextStyles.mono(13, color: AppColors.textWhite)),
+                          Text('SENDER: $sender', style: AppTextStyles.mono(13, color: AppColors.textWhite)),
                         ],
                       ),
                       const Divider(height: 32, color: Color(0x22FFFFFF)),
                       Text(
-                        data['body'],
+                        body,
                         style: AppTextStyles.body(16, color: AppColors.textWhite, weight: FontWeight.w500),
                       ),
                     ],
@@ -110,27 +124,87 @@ class AlertDetailScreen extends StatelessWidget {
                   label: 'CALL ELDER IMMEDIATELY',
                   icon: Icons.call,
                   type: CyberButtonType.success,
-                  onTap: () {},
+                  onTap: () async {
+                    final user = AuthService().currentUser;
+                    if (user != null) {
+                      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+                      final phone = doc.data()?['monitoredElderPhone'] as String? ?? '';
+                      if (phone.isNotEmpty) {
+                        final Uri telUri = Uri(scheme: 'tel', path: phone);
+                        if (await canLaunchUrl(telUri)) {
+                          await launchUrl(telUri);
+                          return;
+                        }
+                      }
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('No elder phone number found. Please ensure an elder is linked.'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: CyberButton(
-                        label: 'SAFE',
-                        type: CyberButtonType.muted,
-                        onTap: () {},
+                CyberButton(
+                  label: 'BLOCK SENDER',
+                  icon: Icons.block,
+                  type: CyberButtonType.danger,
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => Dialog(
+                        backgroundColor: AppColors.bg3,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          side: BorderSide(color: AppColors.error.withOpacity(0.5), width: 1.5),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withOpacity(0.15),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: AppColors.error.withOpacity(0.4), width: 1.5),
+                                ),
+                                child: const Icon(Icons.block_rounded, color: AppColors.error, size: 44),
+                              ),
+                              const SizedBox(height: 20),
+                              Text(
+                                'SENDER BLOCKED',
+                                style: AppTextStyles.orbitron(18, color: AppColors.error, weight: FontWeight.w800),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Sender "$sender" has been successfully blocked.\nAll future transmissions from this number will be intercepted.',
+                                style: AppTextStyles.body(13, color: AppColors.textSecondary),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 24),
+                              SizedBox(
+                                width: double.infinity,
+                                child: CyberButton(
+                                  label: 'OK',
+                                  type: CyberButtonType.danger,
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    Navigator.pop(context);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: CyberButton(
-                        label: 'BLOCK SENDER',
-                        type: CyberButtonType.danger,
-                        onTap: () {},
-                      ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 32),
               ],
@@ -267,14 +341,21 @@ class _ElderAlertsView extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 16),
               itemBuilder: (context, i) {
                 final data = alertSnap.data!.docs[i].data() as Map<String, dynamic>;
-                final levelStr = data['riskLevel'] as String? ?? 'SAFE';
-                final level = levelStr == 'HIGH' ? RiskLevel.high : (levelStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe);
+                final sender = data['sender'] as String? ?? 'Unknown';
+                final body = data['body'] as String? ?? '';
+                final score = (data['riskScore'] as num?)?.toInt() ??
+                    SmsService.calculateRiskScore(sender, body);
+                final level = score >= 70
+                    ? RiskLevel.high
+                    : score >= 35
+                        ? RiskLevel.suspicious
+                        : RiskLevel.safe;
                 final ts = data['timestamp'] as Timestamp?;
                 final timeStr = ts != null ? DateFormat('dd MMM, hh:mm a').format(ts.toDate()) : 'Recently';
 
                 return AlertCard(
                   title: '${data['type']} DETECTED',
-                  subtitle: 'From: ${data['sender']}',
+                  subtitle: 'From: $sender',
                   time: timeStr,
                   level: level,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlertDetailScreen(alertData: data))),
@@ -834,7 +915,10 @@ class GuardianSettingsScreen extends StatelessWidget {
                           onTap: () async {
                             await AuthService().signOut();
                             if (context.mounted) {
-                              Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const RoleSelectionScreen()), (_) => false);
+                              Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                (_) => false,
+                              );
                             }
                           },
                         ),

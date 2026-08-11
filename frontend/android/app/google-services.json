@@ -13,7 +13,20 @@
           "package_name": "com.example.eldershield"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "777137635093-lobr4neeb44697n48h21bgv5912uqf5j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.eldershield",
+            "certificate_hash": "6ca387891f5ea5ebc0c96907f81555fe447e2c5c"
+          }
+        },
+        {
+          "client_id": "777137635093-r29p1rk2gkgepfgfttgvve8ha3nh6ndg.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCRugzoUvrtIC87oJ_A6hHenXxEjGlM8xg"
@@ -21,7 +34,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "777137635093-r29p1rk2gkgepfgfttgvve8ha3nh6ndg.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "777137635093-d7r1v732pnc7fcl1g1afqg6hv4uu6r4k.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.eldershield"
+              }
+            }
+          ]
         }
       }
     }

@@ -112,13 +112,103 @@ class NotificationProvider extends ChangeNotifier {
   final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
 
   Future<void> init() async {
-    const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const DarwinInitializationSettings initializationSettingsDarwin = DarwinInitializationSettings();
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/launcher_icon');
+    const DarwinInitializationSettings initializationSettingsDarwin =
+        DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
     const InitializationSettings initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
       iOS: initializationSettingsDarwin,
     );
     await _localNotifications.initialize(initializationSettings);
+
+    // Create high priority notification channel for Android top bar / status bar
+    const AndroidNotificationChannel channel = AndroidNotificationChannel(
+      'eldershield_sms_alerts',
+      'ElderShield SMS Scanner Alerts',
+      description: 'Instant mobile top-bar notifications for incoming SMS security analysis',
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: true,
+      showBadge: true,
+    );
+
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+
+    // Request notification permission on Android 13+ / iOS
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
+  }
+
+  Future<void> showSmsNotification({
+    required String sender,
+    required String body,
+    required String riskLevel,
+  }) async {
+    final String title;
+    final String notificationBody;
+    final NotificationCategory category;
+
+    if (riskLevel == 'HIGH') {
+      title = '🚨 HIGH RISK SMS DETECTED';
+      notificationBody = 'From $sender: "$body"\nDo NOT click links or share OTP!';
+      category = NotificationCategory.alert;
+    } else if (riskLevel == 'SUSPICIOUS') {
+      title = '⚠️ SUSPICIOUS SMS DETECTED';
+      notificationBody = 'From $sender: "$body"';
+      category = NotificationCategory.alert;
+    } else {
+      title = '🛡️ ElderShield SMS Scan';
+      notificationBody = 'New SMS from $sender scanned — Message is Safe.';
+      category = NotificationCategory.system;
+    }
+
+    final model = NotificationModel(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      title: title,
+      body: notificationBody,
+      time: 'Just now',
+      category: category,
+    );
+
+    // Add to in-app notification center
+    _notifications.insert(0, model);
+    notifyListeners();
+
+    // Post to mobile top bar / status bar
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'eldershield_sms_alerts',
+      'ElderShield SMS Scanner Alerts',
+      channelDescription: 'Notifications for incoming SMS security analysis',
+      importance: Importance.max,
+      priority: Priority.high,
+      ticker: 'ElderShield SMS Alert',
+      visibility: NotificationVisibility.public,
+      color: Colors.red,
+      ledColor: Colors.red,
+      ledOnMs: 1000,
+      ledOffMs: 500,
+      playSound: true,
+      enableVibration: true,
+    );
+    const NotificationDetails platformDetails =
+        NotificationDetails(android: androidDetails);
+
+    await _localNotifications.show(
+      model.hashCode,
+      title,
+      notificationBody,
+      platformDetails,
+    );
   }
 
   Future<void> _showSystemNotification(NotificationModel n) async {
@@ -128,6 +218,7 @@ class NotificationProvider extends ChangeNotifier {
       channelDescription: 'Notifications for security threats and alerts',
       importance: Importance.max,
       priority: Priority.high,
+      visibility: NotificationVisibility.public,
       color: Colors.red,
       ledColor: Colors.red,
       ledOnMs: 1000,

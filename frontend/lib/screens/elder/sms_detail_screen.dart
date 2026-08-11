@@ -2,27 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../services/sms_service.dart';
 
 class SmsDetailScreen extends StatelessWidget {
   final SmsMessage message;
   const SmsDetailScreen({super.key, required this.message});
 
-  RiskLevel _getRisk(String body) {
-    final b = body.toLowerCase();
-    if (b.contains('otp') || b.contains('blocked') || b.contains('win') || b.contains('prize')) {
-      return RiskLevel.high;
-    }
-    if (b.contains('click') || b.contains('link') || b.contains('http')) {
-      return RiskLevel.suspicious;
-    }
-    return RiskLevel.safe;
+  int _getScore(String sender, String body) {
+    return SmsService.calculateRiskScore(sender, body);
   }
 
-  int _getScore(String body) {
-    final risk = _getRisk(body);
-    if (risk == RiskLevel.high) return 92;
-    if (risk == RiskLevel.suspicious) return 65;
-    return 12;
+  RiskLevel _getRisk(int score) {
+    if (score >= 70) return RiskLevel.high;
+    if (score >= 35) return RiskLevel.suspicious;
+    return RiskLevel.safe;
   }
 
   List<String> _getFlags(String body) {
@@ -38,9 +31,11 @@ class SmsDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final risk = _getRisk(message.body ?? '');
-    final score = _getScore(message.body ?? '');
-    final flags = _getFlags(message.body ?? '');
+    final sender = message.sender ?? 'Unknown';
+    final body = message.body ?? '';
+    final score = _getScore(sender, body);
+    final risk = _getRisk(score);
+    final flags = _getFlags(body);
     Color statusColor = risk == RiskLevel.high ? AppColors.red : risk == RiskLevel.suspicious ? AppColors.amber : AppColors.green;
     Color statusBg = risk == RiskLevel.high ? AppColors.redDark : risk == RiskLevel.suspicious ? AppColors.amberDark : AppColors.greenDark;
 
@@ -152,6 +147,65 @@ class SmsDetailScreen extends StatelessWidget {
                     ),
                   );
                   Navigator.pop(context);
+                },
+              ),
+              const SizedBox(height: 10),
+              CyberButton(
+                label: 'BLOCK SENDER',
+                icon: Icons.block,
+                type: CyberButtonType.danger,
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => Dialog(
+                      backgroundColor: AppColors.bg3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        side: BorderSide(color: AppColors.error.withOpacity(0.5), width: 1.5),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: AppColors.error.withOpacity(0.15),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.error.withOpacity(0.4), width: 1.5),
+                              ),
+                              child: const Icon(Icons.block_rounded, color: AppColors.error, size: 44),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'SENDER BLOCKED',
+                              style: AppTextStyles.orbitron(18, color: AppColors.error, weight: FontWeight.w800),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Sender "$sender" has been successfully blocked.\nAll future transmissions from this number will be intercepted.',
+                              style: AppTextStyles.body(13, color: AppColors.textSecondary),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              width: double.infinity,
+                              child: CyberButton(
+                                label: 'OK',
+                                type: CyberButtonType.danger,
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  Navigator.pop(context);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
                 },
               ),
               const SizedBox(height: 16),

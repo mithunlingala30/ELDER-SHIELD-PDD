@@ -6,6 +6,7 @@ import 'theme/app_theme.dart';
 import 'screens/shared/splash_screen.dart';
 import 'firebase_options.dart';
 import 'services/notification_service.dart';
+import 'services/sms_monitor_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,9 @@ void main() async {
   
   final notificationProvider = NotificationProvider();
   await notificationProvider.init();
+
+  // Start background SMS monitoring for instant mobile status bar notifications
+  SmsMonitorService().startMonitoring(notificationProvider);
 
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,

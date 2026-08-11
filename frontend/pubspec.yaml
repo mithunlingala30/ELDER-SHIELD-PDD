@@ -23,12 +23,13 @@ dependencies:
   lottie: ^3.1.0
   shimmer: ^3.0.0
 
-  # Firebase
+  # Firebase & Auth
   firebase_core: ^2.27.0
   firebase_auth: ^4.17.4
   cloud_firestore: ^4.15.4
   firebase_messaging: ^14.7.19
   flutter_local_notifications: ^17.0.0
+  google_sign_in: ^6.2.1
 
   # Storage & Prefs
   shared_preferences: ^2.2.2

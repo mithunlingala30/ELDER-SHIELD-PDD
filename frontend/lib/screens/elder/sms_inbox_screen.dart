@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../services/auth_service.dart';
+import '../../services/sms_service.dart';
 import 'sms_detail_screen.dart';
 
 class SmsInboxScreen extends StatefulWidget {
@@ -48,14 +49,23 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
           final batch = db.batch();
 
           for (final m in messages) {
-            final risk = _getRisk(m.body ?? '');
+            final sender = m.sender ?? 'Unknown';
+            final body = m.body ?? '';
+            final score = SmsService.calculateRiskScore(sender, body);
+            final risk = score >= 70
+                ? RiskLevel.high
+                : score >= 35
+                    ? RiskLevel.suspicious
+                    : RiskLevel.safe;
+
             final docId = 'sms_${user.uid}_${m.id ?? (m.date?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch)}';
             batch.set(col.doc(docId), {
               'elderId': user.uid,
-              'sender': m.sender ?? 'Unknown',
-              'body': m.body ?? '',
+              'sender': sender,
+              'body': body,
               'timestamp': m.date ?? FieldValue.serverTimestamp(),
               'riskLevel': risk.name.toUpperCase(),
+              'riskScore': score,
               'type': 'SMS',
               'status': risk == RiskLevel.safe ? 'SAFE' : 'UNREAD',
             }, SetOptions(merge: true));
@@ -68,21 +78,10 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
     }
   }
 
-  RiskLevel _getRisk(String body) {
-    final b = body.toLowerCase();
-    if (b.contains('otp') || b.contains('blocked') || b.contains('win') || b.contains('prize')) {
-      return RiskLevel.high;
-    }
-    if (b.contains('click') || b.contains('link') || b.contains('http')) {
-      return RiskLevel.suspicious;
-    }
-    return RiskLevel.safe;
-  }
-
-  RiskLevel _parseRiskLevel(String levelStr) {
-    final l = levelStr.toUpperCase();
-    if (l == 'HIGH' || l == 'DANGEROUS') return RiskLevel.high;
-    if (l == 'SUSPICIOUS') return RiskLevel.suspicious;
+  RiskLevel _getRiskLevel(String sender, String body) {
+    final score = SmsService.calculateRiskScore(sender, body);
+    if (score >= 70) return RiskLevel.high;
+    if (score >= 35) return RiskLevel.suspicious;
     return RiskLevel.safe;
   }
 
@@ -118,55 +117,48 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search messages...',
                   prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
-                  suffixIcon: _searchCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, color: AppColors.textMuted, size: 18),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() {});
-                          },
-                        )
-                      : null,
                   filled: true,
                   fillColor: AppColors.bg4,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                scrollDirection: Axis.horizontal,
-                itemCount: _filters.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final active = _filters[i] == _filter;
-                  return GestureDetector(
-                    onTap: () => setState(() => _filter = _filters[i]),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: active ? AppColors.cyan : AppColors.bg5,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(_filters[i], style: AppTextStyles.orbitron(11, color: active ? AppColors.bg1 : AppColors.textSecondary)),
+            const SizedBox(height: 14),
+
+            // Tabs
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: _filters.map((f) {
+                  final active = _filter == f;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(f, style: AppTextStyles.mono(12, color: active ? AppColors.bg1 : AppColors.textSecondary)),
+                      selected: active,
+                      selectedColor: AppColors.cyan,
+                      backgroundColor: AppColors.bg4,
+                      onSelected: (_) => setState(() => _filter = f),
                     ),
                   );
-                },
+                }).toList(),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+
+            // Firestore SMS List
             Expanded(
               child: user == null
-                  ? Center(child: Text('Not logged in', style: AppTextStyles.body(14, color: AppColors.textMuted)))
+                  ? Center(child: Text('Please log in to view SMS logs', style: AppTextStyles.body(14, color: AppColors.textMuted)))
                   : StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance
                           .collection('users')
                           .doc(user.uid)
                           .collection('alerts')
+                          .orderBy('timestamp', descending: true)
+                          .limit(100)
                           .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -183,7 +175,9 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
                           final type = data['type'] as String? ?? 'SMS';
                           if (type != 'SMS') return false;
 
-                          final risk = _parseRiskLevel(data['riskLevel'] as String? ?? 'SAFE');
+                          final sender = data['sender'] as String? ?? 'Unknown';
+                          final body = data['body'] as String? ?? '';
+                          final risk = _getRiskLevel(sender, body);
 
                           // Filter by tab
                           if (_filter == 'High Risk' && risk != RiskLevel.high) return false;
@@ -193,21 +187,13 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
                           // Search filter
                           if (_searchCtrl.text.isNotEmpty) {
                             final q = _searchCtrl.text.toLowerCase();
-                            final sender = (data['sender'] as String? ?? '').toLowerCase();
-                            final body = (data['body'] as String? ?? '').toLowerCase();
-                            if (!sender.contains(q) && !body.contains(q)) return false;
+                            final sLower = sender.toLowerCase();
+                            final bLower = body.toLowerCase();
+                            if (!sLower.contains(q) && !bLower.contains(q)) return false;
                           }
 
                           return true;
                         }).toList();
-
-                        // Sort descending by timestamp
-                        docs.sort((a, b) {
-                          final aTs = (a.data() as Map<String, dynamic>)['timestamp'] as Timestamp?;
-                          final bTs = (b.data() as Map<String, dynamic>)['timestamp'] as Timestamp?;
-                          if (aTs == null || bTs == null) return 0;
-                          return bTs.compareTo(aTs);
-                        });
 
                         if (docs.isEmpty) {
                           return Center(child: Text('No matching messages found', style: AppTextStyles.body(14, color: AppColors.textMuted)));
@@ -220,7 +206,7 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
                             final data = docs[i].data() as Map<String, dynamic>;
                             final sender = data['sender'] as String? ?? 'Unknown';
                             final body = data['body'] as String? ?? '';
-                            final risk = _parseRiskLevel(data['riskLevel'] as String? ?? 'SAFE');
+                            final risk = _getRiskLevel(sender, body);
                             final ts = data['timestamp'] as Timestamp?;
                             final date = ts?.toDate();
 

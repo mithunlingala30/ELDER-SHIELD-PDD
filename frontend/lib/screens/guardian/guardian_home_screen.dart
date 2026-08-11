@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/nav_bar.dart';
 import '../../services/auth_service.dart';
+import '../../services/sms_service.dart';
 import 'alert_detail_screen.dart';
 import 'alert_history_screen.dart';
 import 'manage_elders_screen.dart';
@@ -233,20 +235,39 @@ class _DashboardTab extends StatelessWidget {
                             (context, i) {
                               final doc = alerts[i];
                               final data = doc.data() as Map<String, dynamic>;
-                              final levelStr = data['riskLevel'] as String? ?? 'SAFE';
-                              final level = levelStr == 'HIGH' ? RiskLevel.high : (levelStr == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe);
-                              final sender = data['sender'] ?? 'Unknown';
-                              final timeStr = data['timestamp'] != null ? _formatTimestamp(data['timestamp'] as Timestamp) : 'Just now';
+                              final sender = data['sender'] as String? ?? 'Unknown';
+                              final body = data['body'] as String? ?? '';
+                              final score = (data['riskScore'] as num?)?.toInt() ??
+                                  SmsService.calculateRiskScore(sender, body);
+                              final level = score >= 70
+                                  ? RiskLevel.high
+                                  : score >= 35
+                                      ? RiskLevel.suspicious
+                                      : RiskLevel.safe;
+                              final timeStr = data['timestamp'] != null
+                                  ? _formatTimestamp(data['timestamp'] as Timestamp)
+                                  : 'Just now';
 
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 16),
                                 child: AlertCard(
-                                  title: level == RiskLevel.high ? 'SECURITY ALERT' : (level == RiskLevel.suspicious ? 'SUSPICIOUS MSG' : 'SAFE MESSAGE'),
+                                  title: level == RiskLevel.high
+                                      ? 'SECURITY ALERT'
+                                      : (level == RiskLevel.suspicious ? 'SUSPICIOUS MSG' : 'SAFE MESSAGE'),
                                   subtitle: '${data['type']}: $sender',
                                   time: timeStr,
                                   level: level,
-                                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlertDetailScreen(alertData: data))),
-                                  onCall: () {},
+                                  onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                          builder: (_) => AlertDetailScreen(alertData: data))),
+                                  onCall: () async {
+                                    final phone = userSnapshot.data?.get('monitoredElderPhone') as String? ?? '';
+                                    if (phone.isNotEmpty) {
+                                      final uri = Uri(scheme: 'tel', path: phone);
+                                      if (await canLaunchUrl(uri)) await launchUrl(uri);
+                                    }
+                                  },
                                 ),
                               );
                             },

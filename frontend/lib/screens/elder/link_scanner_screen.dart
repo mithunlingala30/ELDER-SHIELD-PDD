@@ -8,6 +8,8 @@ import '../../widgets/common_widgets.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 
+import '../../widgets/web_layout_wrapper.dart';
+
 // ── Link Scanner ──────────────────────────────────────────────
 class LinkScannerScreen extends StatefulWidget {
   const LinkScannerScreen({super.key});
@@ -106,13 +108,12 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
           .doc(user.uid)
           .collection('alerts')
           .add({
-        'elderId': user.uid,
-        'sender': 'URL Scanner',
-        'body': 'Dangerous link detected: $url',
-        'timestamp': FieldValue.serverTimestamp(),
-        'riskLevel': level,
         'type': 'LINK',
-        'status': 'UNREAD',
+        'sender': 'URL Scanner',
+        'body': 'Scanned Link: $url',
+        'riskLevel': level,
+        'riskScore': 90,
+        'timestamp': FieldValue.serverTimestamp(),
       });
     }
   }
@@ -133,6 +134,7 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final user = AuthService().currentUser;
+    final isDesktop = isWebDesktop(context);
 
     return Scaffold(
       backgroundColor: AppColors.bg2,

@@ -8,6 +8,8 @@ import '../../services/auth_service.dart';
 import '../../services/sms_service.dart';
 import 'sms_detail_screen.dart';
 
+import '../../widgets/web_layout_wrapper.dart';
+
 class SmsInboxScreen extends StatefulWidget {
   const SmsInboxScreen({super.key});
   @override
@@ -19,6 +21,7 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
   final _filters = ['All', 'High Risk', 'Suspicious', 'Safe'];
   final TextEditingController _searchCtrl = TextEditingController();
   final SmsQuery _query = SmsQuery();
+  SmsMessage? _selectedSms;
 
   @override
   void initState() {
@@ -88,178 +91,224 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
   @override
   Widget build(BuildContext context) {
     final user = AuthService().currentUser;
+    final isDesktop = isWebDesktop(context);
 
-    return Scaffold(
-      backgroundColor: AppColors.bg2,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Row(
-                children: [
-                  Text('SMS SCANNER', style: AppTextStyles.orbitron(18, weight: FontWeight.w700)),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded, color: AppColors.cyan),
-                    onPressed: _trySyncDeviceSms,
-                  ),
-                ],
+    final listContent = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: Row(
+            children: [
+              Text('SMS SCANNER & VAULT', style: AppTextStyles.heading(18, weight: FontWeight.w700)),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+                onPressed: _trySyncDeviceSms,
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: TextField(
+            controller: _searchCtrl,
+            style: AppTextStyles.body(14),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search messages...',
+              prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
+              filled: true,
+              fillColor: AppColors.bg2,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: TextField(
-                controller: _searchCtrl,
-                style: AppTextStyles.body(14),
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Search messages...',
-                  prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
-                  filled: true,
-                  fillColor: AppColors.bg4,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Tabs
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: _filters.map((f) {
+              final active = _filter == f;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(f, style: AppTextStyles.mono(12, color: active ? AppColors.textWhite : AppColors.textSecondary)),
+                  selected: active,
+                  selectedColor: AppColors.primary,
+                  backgroundColor: AppColors.bg2,
+                  onSelected: (_) => setState(() => _filter = f),
                 ),
-              ),
-            ),
-            const SizedBox(height: 14),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
 
-            // Tabs
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: _filters.map((f) {
-                  final active = _filter == f;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(f, style: AppTextStyles.mono(12, color: active ? AppColors.bg1 : AppColors.textSecondary)),
-                      selected: active,
-                      selectedColor: AppColors.cyan,
-                      backgroundColor: AppColors.bg4,
-                      onSelected: (_) => setState(() => _filter = f),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 14),
+        // Firestore SMS List
+        Expanded(
+          child: user == null
+              ? Center(child: Text('Please log in to view SMS logs', style: AppTextStyles.body(14, color: AppColors.textMuted)))
+              : StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(user.uid)
+                      .collection('alerts')
+                      .orderBy('timestamp', descending: true)
+                      .limit(100)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+                    }
 
-            // Firestore SMS List
-            Expanded(
-              child: user == null
-                  ? Center(child: Text('Please log in to view SMS logs', style: AppTextStyles.body(14, color: AppColors.textMuted)))
-                  : StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(user.uid)
-                          .collection('alerts')
-                          .orderBy('timestamp', descending: true)
-                          .limit(100)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator(color: AppColors.cyan));
-                        }
+                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                      return Center(child: Text('No messages saved in Firestore', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+                    }
 
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return Center(child: Text('No messages saved in Firestore', style: AppTextStyles.body(14, color: AppColors.textMuted)));
-                        }
+                    final docs = snapshot.data!.docs.where((doc) {
+                      final data = doc.data() as Map<String, dynamic>;
+                      final type = data['type'] as String? ?? 'SMS';
+                      if (type != 'SMS') return false;
 
-                        // Filter docs by type (SMS or default), risk level, and search text
-                        final docs = snapshot.data!.docs.where((doc) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final type = data['type'] as String? ?? 'SMS';
-                          if (type != 'SMS') return false;
+                      final sender = data['sender'] as String? ?? 'Unknown';
+                      final body = data['body'] as String? ?? '';
+                      final risk = _getRiskLevel(sender, body);
 
-                          final sender = data['sender'] as String? ?? 'Unknown';
-                          final body = data['body'] as String? ?? '';
-                          final risk = _getRiskLevel(sender, body);
+                      if (_filter == 'High Risk' && risk != RiskLevel.high) return false;
+                      if (_filter == 'Suspicious' && risk != RiskLevel.suspicious) return false;
+                      if (_filter == 'Safe' && risk != RiskLevel.safe) return false;
 
-                          // Filter by tab
-                          if (_filter == 'High Risk' && risk != RiskLevel.high) return false;
-                          if (_filter == 'Suspicious' && risk != RiskLevel.suspicious) return false;
-                          if (_filter == 'Safe' && risk != RiskLevel.safe) return false;
+                      if (_searchCtrl.text.isNotEmpty) {
+                        final q = _searchCtrl.text.toLowerCase();
+                        final sLower = sender.toLowerCase();
+                        final bLower = body.toLowerCase();
+                        if (!sLower.contains(q) && !bLower.contains(q)) return false;
+                      }
 
-                          // Search filter
-                          if (_searchCtrl.text.isNotEmpty) {
-                            final q = _searchCtrl.text.toLowerCase();
-                            final sLower = sender.toLowerCase();
-                            final bLower = body.toLowerCase();
-                            if (!sLower.contains(q) && !bLower.contains(q)) return false;
-                          }
+                      return true;
+                    }).toList();
 
-                          return true;
-                        }).toList();
+                    if (docs.isEmpty) {
+                      return Center(child: Text('No matching messages found', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+                    }
 
-                        if (docs.isEmpty) {
-                          return Center(child: Text('No matching messages found', style: AppTextStyles.body(14, color: AppColors.textMuted)));
-                        }
+                    return ListView.separated(
+                      itemCount: docs.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.border),
+                      itemBuilder: (_, i) {
+                        final data = docs[i].data() as Map<String, dynamic>;
+                        final sender = data['sender'] as String? ?? 'Unknown';
+                        final body = data['body'] as String? ?? '';
+                        final risk = _getRiskLevel(sender, body);
+                        final ts = data['timestamp'] as Timestamp?;
+                        final date = ts?.toDate();
 
-                        return ListView.separated(
-                          itemCount: docs.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.border),
-                          itemBuilder: (_, i) {
-                            final data = docs[i].data() as Map<String, dynamic>;
-                            final sender = data['sender'] as String? ?? 'Unknown';
-                            final body = data['body'] as String? ?? '';
-                            final risk = _getRiskLevel(sender, body);
-                            final ts = data['timestamp'] as Timestamp?;
-                            final date = ts?.toDate();
+                        Color dotColor = risk == RiskLevel.high
+                            ? AppColors.red
+                            : risk == RiskLevel.suspicious
+                                ? AppColors.amber
+                                : AppColors.green;
 
-                            Color dotColor = risk == RiskLevel.high
-                                ? AppColors.red
-                                : risk == RiskLevel.suspicious
-                                    ? AppColors.amber
-                                    : AppColors.green;
+                        final smsMessage = SmsMessage.fromJson({
+                          'address': sender,
+                          'body': body,
+                          'date': date?.millisecondsSinceEpoch,
+                        });
 
-                            final smsMessage = SmsMessage.fromJson({
-                              'address': sender,
-                              'body': body,
-                              'date': date?.millisecondsSinceEpoch,
-                            });
+                        final isSelected = isDesktop && _selectedSms?.body == body && _selectedSms?.sender == sender;
 
-                            return ListTile(
-                              tileColor: AppColors.bg2,
-                              leading: Container(
-                                width: 10,
-                                height: 10,
-                                margin: const EdgeInsets.only(top: 4),
-                                decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-                              ),
-                              title: Row(children: [
-                                Expanded(
-                                  child: Text(sender, style: AppTextStyles.mono(13, color: AppColors.cyan), overflow: TextOverflow.ellipsis),
-                                ),
-                                RiskBadge(
-                                  label: risk == RiskLevel.high
-                                      ? 'HIGH RISK'
-                                      : risk == RiskLevel.suspicious
-                                          ? 'SUSPICIOUS'
-                                          : 'SAFE',
-                                  level: risk,
-                                ),
-                              ]),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(body, style: AppTextStyles.body(13, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
-                              ),
-                              onTap: () => Navigator.push(
+                        return ListTile(
+                          tileColor: isSelected ? AppColors.primary.withOpacity(0.15) : AppColors.bg1,
+                          leading: Container(
+                            width: 10,
+                            height: 10,
+                            margin: const EdgeInsets.only(top: 4),
+                            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                          ),
+                          title: Row(children: [
+                            Expanded(
+                              child: Text(sender, style: AppTextStyles.mono(13, color: AppColors.primary, weight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                            ),
+                            RiskBadge(
+                              label: risk == RiskLevel.high
+                                  ? 'HIGH RISK'
+                                  : risk == RiskLevel.suspicious
+                                      ? 'SUSPICIOUS'
+                                      : 'SAFE',
+                              level: risk,
+                            ),
+                          ]),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(body, style: AppTextStyles.body(13, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ),
+                          onTap: () {
+                            if (isDesktop) {
+                              setState(() => _selectedSms = smsMessage);
+                            } else {
+                              Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => SmsDetailScreen(message: smsMessage)),
-                              ),
-                            );
+                              );
+                            }
                           },
                         );
                       },
-                    ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+
+    if (isDesktop) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Row(
+          children: [
+            // Left list pane (40%)
+            Expanded(
+              flex: 40,
+              child: GlassCard(
+                padding: EdgeInsets.zero,
+                child: listContent,
+              ),
+            ),
+            const SizedBox(width: 24),
+            // Right detail inspector (60%)
+            Expanded(
+              flex: 60,
+              child: GlassCard(
+                padding: const EdgeInsets.all(28),
+                child: _selectedSms == null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.mark_email_read_rounded, color: AppColors.textMuted, size: 64),
+                            const SizedBox(height: 16),
+                            Text('SELECT A MESSAGE TO INSPECT', style: AppTextStyles.heading(18, color: AppColors.textSecondary)),
+                            const SizedBox(height: 8),
+                            Text('Real-time AI threat score and security recommendations will appear here.', style: AppTextStyles.body(14, color: AppColors.textMuted)),
+                          ],
+                        ),
+                      )
+                    : SmsDetailScreen(message: _selectedSms!),
+              ),
             ),
           ],
         ),
-      ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bg2,
+      body: SafeArea(child: listContent),
     );
   }
 }

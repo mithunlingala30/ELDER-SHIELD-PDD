@@ -1,9 +1,110 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/web_layout_wrapper.dart';
 import '../../services/auth_service.dart';
 import '../elder/elder_home_screen.dart';
 import '../guardian/guardian_home_screen.dart';
+
+// ── Auth Web Split Screen Helper ─────────────────────────────
+class AuthWebSplitScreen extends StatelessWidget {
+  final Widget formChild;
+  const AuthWebSplitScreen({super.key, required this.formChild});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg1,
+      body: Row(
+        children: [
+          // Left Hero Branding Panel (50%)
+          Expanded(
+            flex: 5,
+            child: Container(
+              padding: const EdgeInsets.all(60),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.bg1,
+                    AppColors.bg2,
+                    Color(0xFF1E1B4B),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                        ),
+                        child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 36),
+                      ),
+                      const SizedBox(width: 16),
+                      Text('ELDERSHIELD', style: AppTextStyles.heading(28, weight: FontWeight.w800).copyWith(letterSpacing: 4)),
+                    ],
+                  ),
+                  const SizedBox(height: 40),
+                  Text(
+                    'AI-POWERED PROTECTION FOR SENIORS & FAMILIES',
+                    style: AppTextStyles.heading(32, weight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Shielding elderly citizens from fraud, phishing SMS, predatory calls, and scam URLs with instant family guardian notifications.',
+                    style: AppTextStyles.body(15, color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 48),
+                  ...[
+                    'Real-Time SMS & Phishing Threat Detection',
+                    'Instant Emergency SOS Guardian Dispatch',
+                    'Zero-Trust Biometric Vault & Security',
+                    'Interactive Cyber Literacy Academy',
+                  ].map((feat) => Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: AppColors.successGlow,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.check_rounded, color: AppColors.success, size: 16),
+                        ),
+                        const SizedBox(width: 14),
+                        Text(feat, style: AppTextStyles.heading(15, color: AppColors.textWhite)),
+                      ],
+                    ),
+                  )),
+                ],
+              ),
+            ),
+          ),
+          // Right Form Panel (50%)
+          Expanded(
+            flex: 5,
+            child: Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 520),
+                padding: const EdgeInsets.all(32),
+                child: SingleChildScrollView(child: formChild),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 // ── Role Selection ────────────────────────────────────────────
 class RoleSelectionScreen extends StatefulWidget {
@@ -17,77 +118,82 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final formContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const SizedBox(height: 10),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 100, height: 100,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 40, spreadRadius: 10),
+                ],
+              ),
+            ),
+            const Icon(Icons.shield_rounded, color: AppColors.primary, size: 56),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text('ELDERSHIELD', style: AppTextStyles.heading(24).copyWith(letterSpacing: 4)),
+        const SizedBox(height: 36),
+        
+        Text('I AM A...', style: AppTextStyles.heading(28, weight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Text('Choose your secure identity', style: AppTextStyles.body(16, color: AppColors.textSecondary)),
+        const SizedBox(height: 36),
+
+        _RoleCard(
+          icon: Icons.elderly_rounded,
+          color: AppColors.secondary,
+          title: 'SENIOR CITIZEN',
+          subtitle: 'Stay protected from AI-driven scams',
+          tag: 'PROTECTED MODE',
+          selected: _selected == 'elder',
+          onTap: () => setState(() => _selected = 'elder'),
+        ),
+        const SizedBox(height: 20),
+        _RoleCard(
+          icon: Icons.admin_panel_settings_rounded,
+          color: AppColors.primary,
+          title: 'GUARDIAN / FAMILY',
+          subtitle: 'Real-time monitoring & intervention',
+          tag: 'MONITOR MODE',
+          selected: _selected == 'guardian',
+          onTap: () => setState(() => _selected = 'guardian'),
+        ),
+        const SizedBox(height: 48),
+        
+        CyberButton(
+          label: 'ENTER THE VAULT →',
+          onTap: _selected == null ? null : () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => _selected == 'elder' 
+                ? const RegistrationScreen() 
+                : const GuardianRegistrationScreen())
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+
+    if (isWebDesktop(context)) {
+      return AuthWebSplitScreen(formChild: formContent);
+    }
+
     return Scaffold(
       body: PremiumBackground(
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 10),
-                  // Logo with complex glow
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 100, height: 100,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 40, spreadRadius: 10),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.shield_rounded, color: AppColors.primary, size: 56),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text('ELDERSHIELD', style: AppTextStyles.heading(24).copyWith(letterSpacing: 4)),
-                  const SizedBox(height: 48),
-                  
-                  Text('I AM A...', style: AppTextStyles.heading(28, weight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  Text('Choose your secure identity', style: AppTextStyles.body(16, color: AppColors.textSecondary)),
-                  const SizedBox(height: 48),
-  
-                  _RoleCard(
-                    icon: Icons.elderly_rounded,
-                    color: AppColors.secondary,
-                    title: 'SENIOR CITIZEN',
-                    subtitle: 'Stay protected from AI-driven scams',
-                    tag: 'PROTECTED MODE',
-                    selected: _selected == 'elder',
-                    onTap: () => setState(() => _selected = 'elder'),
-                  ),
-                  const SizedBox(height: 20),
-                  _RoleCard(
-                    icon: Icons.admin_panel_settings_rounded,
-                    color: AppColors.primary,
-                    title: 'GUARDIAN / FAMILY',
-                    subtitle: 'Real-time monitoring & intervention',
-                    tag: 'MONITOR MODE',
-                    selected: _selected == 'guardian',
-                    onTap: () => setState(() => _selected = 'guardian'),
-                  ),
-                  const SizedBox(height: 60),
-                  
-                  CyberButton(
-                    label: 'ENTER THE VAULT →',
-                    onTap: _selected == null ? null : () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => _selected == 'elder' 
-                          ? const RegistrationScreen() 
-                          : const GuardianRegistrationScreen())
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                ],
-              ),
+              child: formContent,
             ),
           ),
         ),
@@ -696,111 +802,116 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final formContent = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const SizedBox(height: 20),
+        // Logo with glow
+        Container(
+          width: 90, height: 90,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.1),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 40, spreadRadius: 10),
+            ],
+          ),
+          child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 50),
+        ),
+        const SizedBox(height: 20),
+        Text('ELDERSHIELD', style: AppTextStyles.heading(26, weight: FontWeight.w800).copyWith(letterSpacing: 4)),
+        const SizedBox(height: 6),
+        Text('ESTABLISHING SECURE CONNECTION', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 3)),
+        const SizedBox(height: 36),
+        
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('WELCOME BACK', style: AppTextStyles.heading(20)),
+              const SizedBox(height: 8),
+              Text('Access your security dashboard', style: AppTextStyles.body(14, color: AppColors.textSecondary)),
+              const SizedBox(height: 28),
+              CyberInput(
+                label: 'EMAIL ADDRESS',
+                hint: 'you@secure.com',
+                prefixIcon: Icons.mail_outline_rounded,
+                controller: _email,
+              ),
+              const SizedBox(height: 20),
+              CyberInput(
+                label: 'PASSWORD',
+                hint: '••••••••',
+                prefixIcon: Icons.lock_outline_rounded,
+                obscure: true,
+                controller: _pass,
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text('FORGOT PASSWORD?', style: AppTextStyles.mono(11, color: AppColors.primary)),
+              ),
+              const SizedBox(height: 28),
+              if (_loading)
+                const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              else
+                CyberButton(label: 'ENTER THE VAULT →', onTap: _login),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        
+        Row(
+          children: [
+            const Expanded(child: Divider(color: Colors.white10)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text('OR', style: AppTextStyles.mono(12, color: AppColors.textMuted)),
+            ),
+            const Expanded(child: Divider(color: Colors.white10)),
+          ],
+        ),
+        const SizedBox(height: 24),
+        
+        if (_googleLoading)
+          const Center(child: CircularProgressIndicator(color: AppColors.primary))
+        else
+        CyberButton(
+          label: 'CONTINUE WITH GOOGLE',
+          type: CyberButtonType.ghost,
+          icon: Icons.g_mobiledata_rounded,
+          onTap: _loginWithGoogle,
+        ),
+        const SizedBox(height: 24),
+        GestureDetector(
+          onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RoleSelectionScreen())),
+          child: RichText(
+            text: TextSpan(
+              text: "Don't have an account? ",
+              style: AppTextStyles.body(14, color: AppColors.textSecondary),
+              children: [
+                TextSpan(
+                  text: 'REGISTER →',
+                  style: AppTextStyles.orbitron(13, color: AppColors.primary, weight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (isWebDesktop(context)) {
+      return AuthWebSplitScreen(formChild: formContent);
+    }
+
     return Scaffold(
       body: PremiumBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 20),
-                  // Logo with glow
-                  Container(
-                    width: 100, height: 100,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 40, spreadRadius: 10),
-                      ],
-                    ),
-                    child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 56),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('ELDERSHIELD', style: AppTextStyles.heading(28, weight: FontWeight.w800).copyWith(letterSpacing: 4)),
-                  const SizedBox(height: 8),
-                  Text('ESTABLISHING SECURE CONNECTION', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 4)),
-                  const SizedBox(height: 48),
-                  
-                  GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('WELCOME BACK', style: AppTextStyles.heading(20)),
-                        const SizedBox(height: 8),
-                        Text('Access your security dashboard', style: AppTextStyles.body(14, color: AppColors.textSecondary)),
-                        const SizedBox(height: 32),
-                        CyberInput(
-                          label: 'EMAIL ADDRESS',
-                          hint: 'you@secure.com',
-                          prefixIcon: Icons.mail_outline_rounded,
-                          controller: _email,
-                        ),
-                        const SizedBox(height: 20),
-                        CyberInput(
-                          label: 'PASSWORD',
-                          hint: '••••••••',
-                          prefixIcon: Icons.lock_outline_rounded,
-                          obscure: true,
-                          controller: _pass,
-                        ),
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Text('FORGOT PASSWORD?', style: AppTextStyles.mono(11, color: AppColors.primary)),
-                        ),
-                        const SizedBox(height: 32),
-                        if (_loading)
-                          const Center(child: CircularProgressIndicator(color: AppColors.primary))
-                        else
-                          CyberButton(label: 'ENTER THE VAULT →', onTap: _login),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  
-                  Row(
-                    children: [
-                      const Expanded(child: Divider(color: Colors.white10)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text('OR', style: AppTextStyles.mono(12, color: AppColors.textMuted)),
-                      ),
-                      const Expanded(child: Divider(color: Colors.white10)),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                  
-                  if (_googleLoading)
-                    const Center(child: CircularProgressIndicator(color: AppColors.primary))
-                  else
-                  CyberButton(
-                    label: 'CONTINUE WITH GOOGLE',
-                    type: CyberButtonType.ghost,
-                    icon: Icons.g_mobiledata_rounded,
-                    onTap: _loginWithGoogle,
-                  ),
-                  const SizedBox(height: 24),
-                  GestureDetector(
-                    onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => RoleSelectionScreen())),
-                    child: RichText(
-                      text: TextSpan(
-                        text: "Don't have an account? ",
-                        style: AppTextStyles.body(14, color: AppColors.textSecondary),
-                        children: [
-                          TextSpan(
-                            text: 'REGISTER →',
-                            style: AppTextStyles.orbitron(13, color: AppColors.primary, weight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                ],
-              ),
+              child: formContent,
             ),
           ),
         ),

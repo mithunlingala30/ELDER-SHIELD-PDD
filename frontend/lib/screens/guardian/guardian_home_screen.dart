@@ -14,6 +14,8 @@ import 'weekly_report_screen.dart';
 import 'alert_detail_screen.dart' as detail;
 import '../../widgets/common_widgets.dart';
 
+import '../../widgets/web_layout_wrapper.dart';
+
 class GuardianHomeScreen extends StatefulWidget {
   const GuardianHomeScreen({super.key});
   @override
@@ -32,10 +34,18 @@ class _GuardianHomeScreenState extends State<GuardianHomeScreen> {
       const WeeklyReportScreen(),
       const detail.GuardianSettingsScreen(),
     ];
-    return Scaffold(
-      backgroundColor: AppColors.bg2,
-      body: screens[_tab],
-      bottomNavigationBar: GuardianNavBar(currentIndex: _tab, onTap: (i) => setState(() => _tab = i)),
+    final isDesktop = isWebDesktop(context);
+    return WebLayoutWrapper(
+      role: 'guardian',
+      currentIndex: _tab,
+      onTabSelected: (i) => setState(() => _tab = i),
+      child: Scaffold(
+        backgroundColor: isDesktop ? Colors.transparent : AppColors.bg2,
+        body: screens[_tab],
+        bottomNavigationBar: isDesktop
+            ? null
+            : GuardianNavBar(currentIndex: _tab, onTap: (i) => setState(() => _tab = i)),
+      ),
     );
   }
 }
@@ -86,6 +96,176 @@ class _DashboardTab extends StatelessWidget {
                   else if (level == 'SUSPICIOUS') suspiciousCount++;
                   else safeSideCount++;
                 }
+              }
+
+              if (isWebDesktop(context)) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('GUARDIAN COMMAND CENTER', style: AppTextStyles.mono(12, color: AppColors.primary, weight: FontWeight.bold).copyWith(letterSpacing: 2)),
+                                Text('MONITORING: ${elderName.toUpperCase()}', style: AppTextStyles.heading(32), overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: (highRiskCount > 0 ? AppColors.error : AppColors.success).withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: (highRiskCount > 0 ? AppColors.error : AppColors.success).withOpacity(0.4)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(highRiskCount > 0 ? Icons.gpp_bad_rounded : Icons.shield_rounded, color: highRiskCount > 0 ? AppColors.error : AppColors.success, size: 18),
+                                const SizedBox(width: 8),
+                                Text(
+                                  highRiskCount > 0 ? '$highRiskCount THREATS DETECTED' : 'SYSTEM STATUS: PROTECTED',
+                                  style: AppTextStyles.mono(12, color: highRiskCount > 0 ? AppColors.error : AppColors.success, weight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 32),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Left Column (65%)
+                          Expanded(
+                            flex: 65,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Metrics 4-card grid
+                                Row(
+                                  children: [
+                                    Expanded(child: _StatCard(value: highRiskCount.toString(), label: 'High Risk Alerts', color: AppColors.error, icon: Icons.warning_amber_rounded)),
+                                    const SizedBox(width: 16),
+                                    Expanded(child: _StatCard(value: safeSideCount.toString(), label: 'Safe Scans', color: AppColors.success, icon: Icons.check_circle_outline_rounded)),
+                                    const SizedBox(width: 16),
+                                    Expanded(child: _StatCard(value: suspiciousCount.toString(), label: 'Suspicious', color: AppColors.warning, icon: Icons.remove_red_eye_outlined)),
+                                    const SizedBox(width: 16),
+                                    Expanded(child: _StatCard(value: '99%', label: 'Security Score', color: AppColors.secondary, icon: Icons.analytics_outlined)),
+                                  ],
+                                ),
+                                const SizedBox(height: 32),
+                                SectionHeader(
+                                  title: 'RECENT MONITORING ACTIVITY',
+                                  action: 'FULL LOGS →',
+                                  onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AlertHistoryScreen())),
+                                ),
+                                const SizedBox(height: 16),
+                                if (alerts.isEmpty)
+                                  GlassCard(
+                                    padding: const EdgeInsets.all(40),
+                                    child: Center(child: Text('No activity logs found for monitored elder', style: AppTextStyles.body(14, color: AppColors.textMuted))),
+                                  )
+                                else
+                                  ListView.separated(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: alerts.take(8).length,
+                                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                                    itemBuilder: (context, i) {
+                                      final doc = alerts[i];
+                                      final data = doc.data() as Map<String, dynamic>;
+                                      final sender = data['sender'] as String? ?? 'Unknown';
+                                      final body = data['body'] as String? ?? '';
+                                      final score = (data['riskScore'] as num?)?.toInt() ?? SmsService.calculateRiskScore(sender, body);
+                                      final level = score >= 70 ? RiskLevel.high : (score >= 35 ? RiskLevel.suspicious : RiskLevel.safe);
+                                      final timeStr = data['timestamp'] != null ? _formatTimestamp(data['timestamp'] as Timestamp) : 'Just now';
+
+                                      return AlertCard(
+                                        title: level == RiskLevel.high ? 'SECURITY ALERT' : (level == RiskLevel.suspicious ? 'SUSPICIOUS MSG' : 'SAFE MESSAGE'),
+                                        subtitle: '${data['type']}: $sender',
+                                        time: timeStr,
+                                        level: level,
+                                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlertDetailScreen(alertData: data))),
+                                        onCall: () async {
+                                          final phone = userSnapshot.data?.get('monitoredElderPhone') as String? ?? '';
+                                          if (phone.isNotEmpty) {
+                                            final uri = Uri(scheme: 'tel', path: phone);
+                                            if (await canLaunchUrl(uri)) await launchUrl(uri);
+                                          }
+                                        },
+                                      );
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 32),
+                          // Right Column (35%)
+                          Expanded(
+                            flex: 35,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Monitored Elder details card
+                                GlassCard(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.elderly_rounded, color: AppColors.primary, size: 24),
+                                          const SizedBox(width: 10),
+                                          Text('MONITORED SENIOR', style: AppTextStyles.mono(11, color: AppColors.primary, weight: FontWeight.bold)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(elderName, style: AppTextStyles.heading(20)),
+                                      const SizedBox(height: 4),
+                                      Text(elderId.isNotEmpty ? 'ID: ${elderId.substring(0, 10)}...' : 'No Elder Linked', style: AppTextStyles.mono(12, color: AppColors.textSecondary)),
+                                      const SizedBox(height: 20),
+                                      CyberButton(
+                                        label: 'MANAGE ELDER LINK →',
+                                        type: CyberButtonType.ghost,
+                                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManageEldersScreen())),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                // Quick Call Emergency dial widget
+                                GlassCard(
+                                  padding: const EdgeInsets.all(24),
+                                  borderColor: AppColors.secondary.withOpacity(0.3),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.phone_in_talk_rounded, color: AppColors.secondary, size: 24),
+                                          const SizedBox(width: 10),
+                                          Text('DIRECT INTERVENTION', style: AppTextStyles.mono(11, color: AppColors.secondary, weight: FontWeight.bold)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text('Call Monitored Senior Instantly', style: AppTextStyles.heading(15)),
+                                      const SizedBox(height: 6),
+                                      Text('Reach out directly if an alert or threat is triggered.', style: AppTextStyles.body(12, color: AppColors.textSecondary)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
               }
 
               return SafeArea(

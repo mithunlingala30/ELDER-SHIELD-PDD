@@ -5,6 +5,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../services/auth_service.dart';
 
+import '../../widgets/web_layout_wrapper.dart';
+
 // ── Model for Educational Chapter ─────────────────────────────
 class AcademyChapter {
   final int index;
@@ -556,148 +558,191 @@ class _CyberAcademyScreenState extends State<CyberAcademyScreen> {
                     // ── Chapters List ─────────────────────────────
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final chapter = kAcademyChapters[index];
-                            final isDone = _completedChapters.contains(index);
+                      sliver: isWebDesktop(context)
+                          ? SliverGrid(
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                mainAxisSpacing: 16,
+                                crossAxisSpacing: 16,
+                                childAspectRatio: 1.8,
+                              ),
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final chapter = kAcademyChapters[index];
+                                  final isDone = _completedChapters.contains(index);
 
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: GestureDetector(
-                                onTap: () async {
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ChapterReaderScreen(
-                                        chapter: chapter,
-                                        isCompleted: isDone,
-                                        onComplete: () => _saveProgress(index),
-                                      ),
+                                  return _ChapterCard(
+                                    chapter: chapter,
+                                    isDone: isDone,
+                                    onTap: () async {
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => ChapterReaderScreen(
+                                            chapter: chapter,
+                                            isCompleted: isDone,
+                                            onComplete: () => _saveProgress(index),
+                                          ),
+                                        ),
+                                      );
+                                      _loadProgress();
+                                    },
+                                  );
+                                },
+                                childCount: kAcademyChapters.length,
+                              ),
+                            )
+                          : SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final chapter = kAcademyChapters[index];
+                                  final isDone = _completedChapters.contains(index);
+
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 14),
+                                    child: _ChapterCard(
+                                      chapter: chapter,
+                                      isDone: isDone,
+                                      onTap: () async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ChapterReaderScreen(
+                                              chapter: chapter,
+                                              isCompleted: isDone,
+                                              onComplete: () => _saveProgress(index),
+                                            ),
+                                          ),
+                                        );
+                                        _loadProgress();
+                                      },
                                     ),
                                   );
-                                  _loadProgress();
                                 },
-                                child: Container(
-                                  padding: const EdgeInsets.all(18),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        chapter.color.withOpacity(0.14),
-                                        AppColors.bg2
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                        color: isDone
-                                            ? AppColors.green.withOpacity(0.6)
-                                            : chapter.color.withOpacity(0.3),
-                                        width: 1.2),
-                                    boxShadow: [
-                                      BoxShadow(
-                                          color: chapter.color.withOpacity(0.08),
-                                          blurRadius: 16,
-                                          spreadRadius: -2)
-                                    ],
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(14),
-                                        decoration: BoxDecoration(
-                                          color: isDone
-                                              ? AppColors.green.withOpacity(0.2)
-                                              : chapter.color.withOpacity(0.18),
-                                          borderRadius: BorderRadius.circular(16),
-                                          border: Border.all(
-                                              color: isDone
-                                                  ? AppColors.green.withOpacity(0.5)
-                                                  : chapter.color.withOpacity(0.35)),
-                                        ),
-                                        child: Icon(
-                                            isDone
-                                                ? Icons.check_circle_rounded
-                                                : chapter.icon,
-                                            color: isDone ? AppColors.green : chapter.color,
-                                            size: 28),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    chapter.title,
-                                                    style: AppTextStyles.heading(15),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              chapter.subtitle,
-                                              style: AppTextStyles.body(12,
-                                                  color: AppColors.textSecondary),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            const SizedBox(height: 8),
-                                            Row(
-                                              children: [
-                                                Icon(Icons.access_time_rounded,
-                                                    size: 13, color: AppColors.textMuted),
-                                                const SizedBox(width: 4),
-                                                Text(chapter.readTime,
-                                                    style: AppTextStyles.mono(10,
-                                                        color: AppColors.textMuted)),
-                                                const Spacer(),
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(
-                                                      horizontal: 8, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: isDone
-                                                        ? AppColors.green.withOpacity(0.2)
-                                                        : AppColors.primary.withOpacity(0.15),
-                                                    borderRadius: BorderRadius.circular(10),
-                                                    border: Border.all(
-                                                        color: isDone
-                                                            ? AppColors.green.withOpacity(0.4)
-                                                            : AppColors.primary.withOpacity(0.3)),
-                                                  ),
-                                                  child: Text(
-                                                    isDone ? 'COMPLETED' : 'READ NOW',
-                                                    style: AppTextStyles.mono(9,
-                                                        color: isDone
-                                                            ? AppColors.green
-                                                            : AppColors.primary,
-                                                        weight: FontWeight.bold),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                childCount: kAcademyChapters.length,
                               ),
-                            );
-                          },
-                          childCount: kAcademyChapters.length,
-                        ),
-                      ),
+                            ),
                     ),
                     const SliverToBoxAdapter(child: SizedBox(height: 40)),
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChapterCard extends StatelessWidget {
+  final AcademyChapter chapter;
+  final bool isDone;
+  final VoidCallback onTap;
+
+  const _ChapterCard({
+    required this.chapter,
+    required this.isDone,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [chapter.color.withOpacity(0.14), AppColors.bg2],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDone
+                ? AppColors.green.withOpacity(0.6)
+                : chapter.color.withOpacity(0.3),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: chapter.color.withOpacity(0.08),
+              blurRadius: 16,
+              spreadRadius: -2,
+            )
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDone
+                    ? AppColors.green.withOpacity(0.2)
+                    : chapter.color.withOpacity(0.18),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDone
+                      ? AppColors.green.withOpacity(0.5)
+                      : chapter.color.withOpacity(0.35),
+                ),
+              ),
+              child: Icon(
+                isDone ? Icons.check_circle_rounded : chapter.icon,
+                color: isDone ? AppColors.green : chapter.color,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    chapter.title,
+                    style: AppTextStyles.heading(15),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    chapter.subtitle,
+                    style: AppTextStyles.body(12, color: AppColors.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.access_time_rounded, size: 13, color: AppColors.textMuted),
+                      const SizedBox(width: 4),
+                      Text(chapter.readTime, style: AppTextStyles.mono(10, color: AppColors.textMuted)),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isDone
+                              ? AppColors.green.withOpacity(0.2)
+                              : AppColors.primary.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDone
+                                ? AppColors.green.withOpacity(0.4)
+                                : AppColors.primary.withOpacity(0.3),
+                          ),
+                        ),
+                        child: Text(
+                          isDone ? 'COMPLETED' : 'READ NOW',
+                          style: AppTextStyles.mono(9,
+                              color: isDone ? AppColors.green : AppColors.primary,
+                              weight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

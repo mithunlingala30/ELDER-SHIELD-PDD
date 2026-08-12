@@ -18,6 +18,8 @@ import 'cyber_academy_screen.dart';
 import 'elder_settings_screen.dart';
 import 'elder_notifications_screen.dart';
 
+import '../../widgets/web_layout_wrapper.dart';
+
 class ElderHomeScreen extends StatefulWidget {
   const ElderHomeScreen({super.key});
   @override
@@ -110,11 +112,19 @@ class _ElderHomeScreenState extends State<ElderHomeScreen> {
       const CyberAcademyScreen(),
       const ElderSettingsScreen(),
     ];
-    return Scaffold(
-      backgroundColor: AppColors.bg2,
-      body: screens[_tab],
-      bottomNavigationBar: ElderNavBar(
-          currentIndex: _tab, onTap: (i) => setState(() => _tab = i)),
+    final isDesktop = isWebDesktop(context);
+    return WebLayoutWrapper(
+      role: 'elder',
+      currentIndex: _tab,
+      onTabSelected: (i) => setState(() => _tab = i),
+      child: Scaffold(
+        backgroundColor: isDesktop ? Colors.transparent : AppColors.bg2,
+        body: screens[_tab],
+        bottomNavigationBar: isDesktop
+            ? null
+            : ElderNavBar(
+                currentIndex: _tab, onTap: (i) => setState(() => _tab = i)),
+      ),
     );
   }
 }
@@ -146,6 +156,213 @@ class _HomeTab extends StatelessWidget {
               : const Stream.empty(),
             builder: (context, guardianSnap) {
               final guardianDocs = guardianSnap.data?.docs ?? [];
+              final isDesktop = isWebDesktop(context);
+
+              if (isDesktop) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('PROTECTION DASHBOARD', style: AppTextStyles.mono(12, color: AppColors.primary, weight: FontWeight.bold).copyWith(letterSpacing: 2)),
+                                Text('WELCOME BACK, ${name.toUpperCase()}', style: AppTextStyles.heading(32), overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
+                          ),
+                          if (syncing)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.15), borderRadius: BorderRadius.circular(20)),
+                              child: Row(
+                                children: [
+                                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                                  const SizedBox(width: 8),
+                                  Text('Syncing Vault...', style: AppTextStyles.mono(12, color: AppColors.primary)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 32),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Left main column (65%)
+                          Expanded(
+                            flex: 65,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Security Status Hero Card
+                                GlassCard(
+                                  padding: const EdgeInsets.all(32),
+                                  child: Row(
+                                    children: [
+                                      Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          Container(
+                                            width: 90, height: 90,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.success.withOpacity(0.1),
+                                              shape: BoxShape.circle,
+                                              boxShadow: [
+                                                BoxShadow(color: AppColors.success.withOpacity(0.2), blurRadius: 40, spreadRadius: 5),
+                                              ],
+                                            ),
+                                          ),
+                                          const Icon(Icons.shield_rounded, size: 56, color: AppColors.success),
+                                        ],
+                                      ),
+                                      const SizedBox(width: 24),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('YOUR VAULT IS FULLY SECURE', style: AppTextStyles.heading(22, color: AppColors.success)),
+                                            const SizedBox(height: 6),
+                                            Text('AI Threat Engine is actively scanning SMS, Links, and Calls in real time.', style: AppTextStyles.body(14, color: AppColors.textSecondary)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 32),
+                                SectionHeader(
+                                  title: 'RECENT MESSAGES & ALERTS',
+                                  action: 'VIEW ALL INBOX →',
+                                  onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SmsInboxScreen())),
+                                ),
+                                const SizedBox(height: 16),
+                                const _RecentSmsList(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 32),
+                          // Right sidebar column (35%)
+                          Expanded(
+                            flex: 35,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Connected Guardian
+                                GlassCard(
+                                  padding: const EdgeInsets.all(20),
+                                  borderColor: AppColors.primary.withOpacity(0.3),
+                                  child: guardianDocs.isEmpty
+                                      ? Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('CONNECTED GUARDIAN', style: AppTextStyles.mono(11, color: AppColors.primary, weight: FontWeight.bold)),
+                                            const SizedBox(height: 12),
+                                            Text('No Guardian Linked', style: AppTextStyles.heading(16, color: AppColors.textSecondary)),
+                                            const SizedBox(height: 4),
+                                            Text('Share your referral code to connect family monitor', style: AppTextStyles.body(12, color: AppColors.textMuted)),
+                                          ],
+                                        )
+                                      : Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('CONNECTED GUARDIAN', style: AppTextStyles.mono(11, color: AppColors.primary, weight: FontWeight.bold)),
+                                            const SizedBox(height: 12),
+                                            ...guardianDocs.map((doc) {
+                                              final data = doc.data() as Map<String, dynamic>;
+                                              final gName = data['name'] as String? ?? 'Guardian';
+                                              final gPhone = data['phone'] as String? ?? '';
+                                              return Row(
+                                                children: [
+                                                  Container(
+                                                    width: 42, height: 42,
+                                                    decoration: BoxDecoration(
+                                                      gradient: const LinearGradient(colors: [AppColors.primary, AppColors.secondary]),
+                                                      borderRadius: BorderRadius.circular(12),
+                                                    ),
+                                                    alignment: Alignment.center,
+                                                    child: Text(gName.isNotEmpty ? gName[0].toUpperCase() : 'G', style: AppTextStyles.heading(16)),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Text(gName, style: AppTextStyles.heading(15)),
+                                                        if (gPhone.isNotEmpty) Text(gPhone, style: AppTextStyles.mono(11, color: AppColors.textSecondary)),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  const Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 20),
+                                                ],
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                ),
+                                const SizedBox(height: 24),
+                                // Emergency SOS Quick Trigger Widget
+                                InkWell(
+                                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen())),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(20),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(colors: [AppColors.error, Color(0xFF991B1B)]),
+                                      borderRadius: BorderRadius.circular(20),
+                                      boxShadow: [
+                                        BoxShadow(color: AppColors.error.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8)),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.sos_rounded, color: Colors.white, size: 36),
+                                        const SizedBox(width: 16),
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('EMERGENCY SOS', style: AppTextStyles.heading(18, weight: FontWeight.w800)),
+                                            Text('Trigger instant guardian alert', style: AppTextStyles.body(12, color: Colors.white70)),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                // Cyber Academy Widget
+                                GlassCard(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.school_rounded, color: AppColors.secondary, size: 20),
+                                          const SizedBox(width: 8),
+                                          Text('CYBER ACADEMY TIPS', style: AppTextStyles.mono(11, color: AppColors.secondary, weight: FontWeight.bold)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text('Never share OTPs over phone calls', style: AppTextStyles.heading(14)),
+                                      const SizedBox(height: 4),
+                                      Text('Banks will never call asking for transaction PINs or passwords.', style: AppTextStyles.body(12, color: AppColors.textSecondary)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }
 
           return SafeArea(
             child: CustomScrollView(

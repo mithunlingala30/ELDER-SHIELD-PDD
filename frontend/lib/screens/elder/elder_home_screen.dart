@@ -13,7 +13,6 @@ import '../../services/sms_monitor_service.dart';
 import 'sms_inbox_screen.dart';
 import 'sms_detail_screen.dart';
 import 'link_scanner_screen.dart';
-import 'sos_screen.dart';
 import 'cyber_academy_screen.dart';
 import 'elder_settings_screen.dart';
 import 'elder_notifications_screen.dart';
@@ -305,35 +304,6 @@ class _HomeTab extends StatelessWidget {
                                         ),
                                 ),
                                 const SizedBox(height: 24),
-                                // Emergency SOS Quick Trigger Widget
-                                InkWell(
-                                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen())),
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(20),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(colors: [AppColors.error, Color(0xFF991B1B)]),
-                                      borderRadius: BorderRadius.circular(20),
-                                      boxShadow: [
-                                        BoxShadow(color: AppColors.error.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8)),
-                                      ],
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.sos_rounded, color: Colors.white, size: 36),
-                                        const SizedBox(width: 16),
-                                        Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text('EMERGENCY SOS', style: AppTextStyles.heading(18, weight: FontWeight.w800)),
-                                            Text('Trigger instant guardian alert', style: AppTextStyles.body(12, color: Colors.white70)),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
                                 // Cyber Academy Widget
                                 GlassCard(
                                   padding: const EdgeInsets.all(20),
@@ -549,31 +519,6 @@ class _HomeTab extends StatelessWidget {
                               ),
                         ),
                         const SizedBox(height: 24),
-                        
-                        // SOS Emergency Button
-                        InkWell(
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen())),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: [AppColors.error, const Color(0xFF991B1B)]),
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(color: AppColors.error.withOpacity(0.4), blurRadius: 20, offset: const Offset(0, 8)),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.sos_rounded, color: Colors.white, size: 32),
-                                const SizedBox(width: 16),
-                                Text('EMERGENCY SOS', style: AppTextStyles.heading(20, weight: FontWeight.w800)),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 40),
                         
                         SectionHeader(
                           title: 'RECENT MESSAGES',

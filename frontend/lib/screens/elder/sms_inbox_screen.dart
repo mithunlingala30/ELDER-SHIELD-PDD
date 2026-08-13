@@ -80,90 +80,6 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
     } catch (_) {
       // Non-fatal if on Web (Chrome) or unsupported device
     }
-
-    try {
-      final snap = await col.get();
-      if (snap.docs.isEmpty) {
-        final now = DateTime.now();
-        final sampleMessages = [
-          {
-            'id': 'sms_${user.uid}_1',
-            'sender': '+91 98765 43210',
-            'body': 'Urgent: Your HDFC bank account is blocked due to suspicious activity. Verify now at http://hdfc-verify-bank.com/login',
-            'riskLevel': 'HIGH',
-            'riskScore': 90,
-            'type': 'SMS',
-            'status': 'UNREAD',
-            'timestamp': now.subtract(const Duration(minutes: 10)),
-          },
-          {
-            'id': 'sms_${user.uid}_2',
-            'sender': 'IM-AMAZON',
-            'body': 'Your Amazon package #IN-88921 is out for delivery today with PIN 4410. Contact courier if required.',
-            'riskLevel': 'SAFE',
-            'riskScore': 10,
-            'type': 'SMS',
-            'status': 'SAFE',
-            'timestamp': now.subtract(const Duration(hours: 1)),
-          },
-          {
-            'id': 'sms_${user.uid}_3',
-            'sender': 'AX-WINNER',
-            'body': 'CONGRATULATIONS! You won Rs 50,000 lottery cash prize! Claim instantly by sharing your UPI PIN at http://win-lottery-50k.in',
-            'riskLevel': 'HIGH',
-            'riskScore': 95,
-            'type': 'SMS',
-            'status': 'UNREAD',
-            'timestamp': now.subtract(const Duration(hours: 3)),
-          },
-          {
-            'id': 'sms_${user.uid}_4',
-            'sender': 'VK-SBIINB',
-            'body': 'Dear customer, your YONO SBI reward points worth Rs 4,999 will expire today. Redeem now: http://sbi-rewards-redeem.tech',
-            'riskLevel': 'HIGH',
-            'riskScore': 85,
-            'type': 'SMS',
-            'status': 'UNREAD',
-            'timestamp': now.subtract(const Duration(hours: 5)),
-          },
-          {
-            'id': 'sms_${user.uid}_5',
-            'sender': '+91 91234 56789',
-            'body': 'Hi dad, are you free this evening? Call me when you get this message.',
-            'riskLevel': 'SAFE',
-            'riskScore': 5,
-            'type': 'SMS',
-            'status': 'SAFE',
-            'timestamp': now.subtract(const Duration(days: 1)),
-          },
-          {
-            'id': 'sms_${user.uid}_6',
-            'sender': 'JIO-OFFER',
-            'body': 'Recharge with Rs 299 pack for 28 days unlimited 5G data & voice calls. Recharge on MyJio app.',
-            'riskLevel': 'SAFE',
-            'riskScore': 15,
-            'type': 'SMS',
-            'status': 'SAFE',
-            'timestamp': now.subtract(const Duration(days: 2)),
-          },
-        ];
-
-        final batch = db.batch();
-        for (final m in sampleMessages) {
-          batch.set(col.doc(m['id'] as String), {
-            'elderId': user.uid,
-            'sender': m['sender'],
-            'body': m['body'],
-            'timestamp': Timestamp.fromDate(m['timestamp'] as DateTime),
-            'riskLevel': m['riskLevel'],
-            'riskScore': m['riskScore'],
-            'type': m['type'],
-            'status': m['status'],
-          }, SetOptions(merge: true));
-        }
-        await batch.commit();
-      }
-    } catch (_) {}
   }
 
   RiskLevel _getRiskLevel(String sender, String body) {
@@ -184,6 +100,14 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Row(
             children: [
+              if (Navigator.canPop(context))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textWhite, size: 20),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
               Text('SMS SCANNER & VAULT', style: AppTextStyles.heading(18, weight: FontWeight.w700)),
               const Spacer(),
               IconButton(
@@ -352,41 +276,46 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
     );
 
     if (isDesktop) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Row(
-          children: [
-            // Left list pane (40%)
-            Expanded(
-              flex: 40,
-              child: GlassCard(
-                padding: EdgeInsets.zero,
-                child: listContent,
-              ),
+      return Scaffold(
+        backgroundColor: AppColors.bg1,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              children: [
+                // Left list pane (40%)
+                Expanded(
+                  flex: 40,
+                  child: GlassCard(
+                    padding: EdgeInsets.zero,
+                    child: listContent,
+                  ),
+                ),
+                const SizedBox(width: 24),
+                // Right detail inspector (60%)
+                Expanded(
+                  flex: 60,
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(28),
+                    child: _selectedSms == null
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.mark_email_read_rounded, color: AppColors.textMuted, size: 64),
+                                const SizedBox(height: 16),
+                                Text('SELECT A MESSAGE TO INSPECT', style: AppTextStyles.heading(18, color: AppColors.textSecondary)),
+                                const SizedBox(height: 8),
+                                Text('Real-time AI threat score and security recommendations will appear here.', style: AppTextStyles.body(14, color: AppColors.textMuted)),
+                              ],
+                            ),
+                          )
+                        : SmsDetailScreen(message: _selectedSms!),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 24),
-            // Right detail inspector (60%)
-            Expanded(
-              flex: 60,
-              child: GlassCard(
-                padding: const EdgeInsets.all(28),
-                child: _selectedSms == null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.mark_email_read_rounded, color: AppColors.textMuted, size: 64),
-                            const SizedBox(height: 16),
-                            Text('SELECT A MESSAGE TO INSPECT', style: AppTextStyles.heading(18, color: AppColors.textSecondary)),
-                            const SizedBox(height: 8),
-                            Text('Real-time AI threat score and security recommendations will appear here.', style: AppTextStyles.body(14, color: AppColors.textMuted)),
-                          ],
-                        ),
-                      )
-                    : SmsDetailScreen(message: _selectedSms!),
-              ),
-            ),
-          ],
+          ),
         ),
       );
     }

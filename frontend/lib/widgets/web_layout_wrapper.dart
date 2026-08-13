@@ -7,7 +7,6 @@ import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../screens/elder/elder_notifications_screen.dart';
 import '../screens/guardian/guardian_notifications_screen.dart';
-import '../screens/elder/sos_screen.dart';
 
 /// Helper to detect if app is running on Web or Desktop wide viewport.
 bool isWebDesktop(BuildContext context) {
@@ -222,28 +221,9 @@ class WebLayoutWrapper extends StatelessWidget {
 
                         const Spacer(),
 
-                        // Right: Actions (SOS, Notifications, Profile Avatar)
+                        // Right: Actions (Notifications, Profile Avatar)
                         Row(
                           children: [
-                            if (role == 'elder') ...[
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.error,
-                                  foregroundColor: Colors.white,
-                                  minimumSize: const Size(110, 42),
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  elevation: 6,
-                                  shadowColor: AppColors.error.withOpacity(0.6),
-                                ),
-                                icon: const Icon(Icons.sos_rounded, size: 20),
-                                label: Text('SOS', style: AppTextStyles.heading(14, weight: FontWeight.w800)),
-                                onPressed: () {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen()));
-                                },
-                              ),
-                              const SizedBox(width: 14),
-                            ],
 
                             // Notifications bell with badge
                             Consumer<NotificationProvider>(

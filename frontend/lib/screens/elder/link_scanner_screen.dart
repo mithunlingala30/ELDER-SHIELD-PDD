@@ -322,24 +322,29 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
     );
 
     if (isDesktop) {
-      return Padding(
-        padding: const EdgeInsets.all(28),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 50,
-              child: SingleChildScrollView(child: scannerForm),
+      return Scaffold(
+        backgroundColor: AppColors.bg1,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 50,
+                  child: SingleChildScrollView(child: scannerForm),
+                ),
+                const SizedBox(width: 28),
+                Expanded(
+                  flex: 50,
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(24),
+                    child: SingleChildScrollView(child: historyList),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 28),
-            Expanded(
-              flex: 50,
-              child: GlassCard(
-                padding: const EdgeInsets.all(24),
-                child: SingleChildScrollView(child: historyList),
-              ),
-            ),
-          ],
+          ),
         ),
       );
     }

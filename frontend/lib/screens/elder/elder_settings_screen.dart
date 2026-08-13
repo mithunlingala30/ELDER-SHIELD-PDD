@@ -48,10 +48,13 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
             TextField(
               controller: phoneCtrl,
               style: AppTextStyles.mono(14, color: AppColors.textWhite),
-              keyboardType: TextInputType.phone,
+              keyboardType: TextInputType.number,
+              maxLength: 10,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(
                 labelText: 'Phone',
                 labelStyle: AppTextStyles.mono(11, color: AppColors.cyan),
+                counterText: '',
                 filled: true, fillColor: AppColors.bg5,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
@@ -685,8 +688,8 @@ class _GuardiansBottomSheet extends StatelessWidget {
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
         return DraggableScrollableSheet(
-          initialChildSize: guardians.isEmpty ? 0.38 : (guardians.length <= 2 ? 0.52 : 0.75),
-          minChildSize: 0.3,
+          initialChildSize: guardians.isEmpty ? 0.48 : (guardians.length <= 2 ? 0.55 : 0.75),
+          minChildSize: 0.35,
           maxChildSize: 0.92,
           expand: false,
           builder: (_, scrollCtrl) => Container(
@@ -765,7 +768,7 @@ class _GuardiansBottomSheet extends StatelessWidget {
                   child: isLoading
                     ? const Center(child: CircularProgressIndicator(color: AppColors.cyan, strokeWidth: 2))
                     : guardians.isEmpty
-                      ? _EmptyGuardians()
+                      ? _EmptyGuardians(scrollCtrl: scrollCtrl)
                       : ListView.separated(
                           controller: scrollCtrl,
                           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -926,24 +929,28 @@ class _GuardiansBottomSheet extends StatelessWidget {
 
 
 class _EmptyGuardians extends StatelessWidget {
+  final ScrollController? scrollCtrl;
+  const _EmptyGuardians({this.scrollCtrl});
+
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+    return SingleChildScrollView(
+      controller: scrollCtrl,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72, height: 72,
+              width: 64, height: 64,
               decoration: BoxDecoration(
                 color: AppColors.bg5,
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.border),
               ),
-              child: const Icon(Icons.person_add_rounded, color: AppColors.textMuted, size: 32),
+              child: const Icon(Icons.person_add_rounded, color: AppColors.textMuted, size: 30),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text('No guardians yet', style: AppTextStyles.orbitron(15, color: AppColors.textSecondary)),
             const SizedBox(height: 8),
             Text(

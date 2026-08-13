@@ -39,37 +39,7 @@ class NotificationModel {
 }
 
 class NotificationProvider extends ChangeNotifier {
-  final List<NotificationModel> _notifications = [
-    NotificationModel(
-      id: '1',
-      title: 'HIGH-RISK SMS BLOCKED',
-      body: 'Scam message was flagged and blocked',
-      time: '2 minutes ago',
-      category: NotificationCategory.alert,
-    ),
-    NotificationModel(
-      id: '2',
-      title: 'SUSPICIOUS LINK DETECTED',
-      body: 'A malicious link was flagged as phishing',
-      time: '18 minutes ago',
-      category: NotificationCategory.alert,
-    ),
-    NotificationModel(
-      id: '3',
-      title: 'GUARDIAN ALERT SENT',
-      body: 'Your guardian was notified of a threat',
-      time: '20 minutes ago',
-      category: NotificationCategory.system,
-    ),
-    NotificationModel(
-      id: '4',
-      title: 'New lesson available',
-      body: 'How to spot UPI scams — 4 min read',
-      time: '2 hours ago',
-      category: NotificationCategory.tip,
-      isRead: true,
-    ),
-  ];
+  final List<NotificationModel> _notifications = [];
 
   String _filter = 'All';
   String get filter => _filter;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:ui';
 import '../theme/app_theme.dart';
 
@@ -80,20 +81,23 @@ class GlassCard extends StatelessWidget {
       borderRadius: borderRadius ?? BorderRadius.circular(24),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: borderRadius ?? BorderRadius.circular(24),
-          child: Container(
-            padding: padding ?? const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(opacity),
-              borderRadius: borderRadius ?? BorderRadius.circular(24),
-              border: Border.all(
-                color: borderColor ?? Colors.white.withOpacity(0.1),
-                width: 1.5,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: borderRadius ?? BorderRadius.circular(24),
+            child: Container(
+              padding: padding ?? const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(opacity),
+                borderRadius: borderRadius ?? BorderRadius.circular(24),
+                border: Border.all(
+                  color: borderColor ?? Colors.white.withOpacity(0.1),
+                  width: 1.5,
+                ),
               ),
+              child: child,
             ),
-            child: child,
           ),
         ),
       ),
@@ -293,6 +297,8 @@ class CyberInput extends StatelessWidget {
   final TextEditingController? controller;
   final TextInputType? keyboardType;
   final String? prefix;
+  final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CyberInput({
     super.key,
@@ -304,6 +310,8 @@ class CyberInput extends StatelessWidget {
     this.controller,
     this.keyboardType,
     this.prefix,
+    this.maxLength,
+    this.inputFormatters,
   });
 
   @override
@@ -319,9 +327,12 @@ class CyberInput extends StatelessWidget {
           controller: controller,
           obscureText: obscure,
           keyboardType: keyboardType,
+          maxLength: maxLength,
+          inputFormatters: inputFormatters,
           style: AppTextStyles.body(15, color: AppColors.textWhite),
           decoration: InputDecoration(
             hintText: hint,
+            counterText: '',
             prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: AppColors.textSecondary, size: 22) : null,
             prefix: prefix != null ? Text(prefix!, style: AppTextStyles.mono(15, color: AppColors.primary)) : null,
             suffixIcon: suffixWidget,

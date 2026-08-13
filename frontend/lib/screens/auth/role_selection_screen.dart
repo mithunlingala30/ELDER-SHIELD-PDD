@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/web_layout_wrapper.dart';
@@ -282,6 +283,69 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   bool _obscure = true;
+  bool _loading = false;
+
+  Future<void> _register() async {
+    final email = _email.text.trim();
+    if (_name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your full name')),
+      );
+      return;
+    }
+    if (email.isEmpty || _pass.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill all required fields')),
+      );
+      return;
+    }
+    final phoneClean = _phone.text.replaceAll(RegExp(r'\D'), '');
+    if (phoneClean.length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid 10-digit mobile number')),
+      );
+      return;
+    }
+    if (!RegExp(r"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$").hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid email address')),
+      );
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      await AuthService().signUp(
+        email: email,
+        password: _pass.text,
+        name: _name.text.trim(),
+        phone: _phone.text.trim(),
+        role: 'elder',
+      );
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const ElderHomeScreen()),
+          (_) => false,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString(),
+                style: AppTextStyles.body(14, color: AppColors.textWhite)),
+            backgroundColor: AppColors.red.withOpacity(0.9),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +368,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         const SizedBox(height: 16),
         Text('CREATE ACCOUNT', style: AppTextStyles.heading(28, weight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Text('Step 1 of 2: Your Details', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 2)),
+        Text('Create your Elder Shield account', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 2)),
         const SizedBox(height: 24),
         
         GlassCard(
@@ -320,11 +384,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               const SizedBox(height: 20),
               CyberInput(
                 label: 'MOBILE NUMBER',
-                hint: '98765 43210',
+                hint: '9876543210',
                 prefixIcon: Icons.phone_outlined,
                 controller: _phone,
                 prefix: '+91 ',
-                keyboardType: TextInputType.phone,
+                keyboardType: TextInputType.number,
+                maxLength: 10,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               ),
               const SizedBox(height: 20),
               CyberInput(
@@ -347,23 +413,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              CyberButton(
-                label: 'NEXT: SET UP GUARDIAN →',
-                onTap: () {
-                  final email = _email.text.trim();
-                  if (email.isEmpty || _pass.text.isEmpty || _name.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all fields')));
-                    return;
-                  }
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => GuardianSetupScreen(registrationData: {
-                    'name': _name.text.trim(),
-                    'phone': _phone.text.trim(),
-                    'email': email,
-                    'pass': _pass.text,
-                    'role': 'elder',
-                  })));
-                },
-              ),
+              if (_loading)
+                const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary))
+              else
+                CyberButton(
+                  label: 'CREATE ACCOUNT →',
+                  onTap: _register,
+                ),
             ],
           ),
         ),
@@ -422,148 +479,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
 
 
-// ── Guardian Setup ────────────────────────────────────────────
-class GuardianSetupScreen extends StatefulWidget {
-  final Map<String, dynamic> registrationData;
-  const GuardianSetupScreen({super.key, required this.registrationData});
-
-  @override
-  State<GuardianSetupScreen> createState() => _GuardianSetupScreenState();
-}
-
-class _GuardianSetupScreenState extends State<GuardianSetupScreen> {
-  final _gPhone = TextEditingController();
-  final _gName = TextEditingController();
-  bool _loading = false;
-
-  Future<void> _register() async {
-    setState(() => _loading = true);
-    try {
-      await AuthService().signUp(
-        email: widget.registrationData['email'],
-        password: widget.registrationData['pass'],
-        name: widget.registrationData['name'],
-        phone: widget.registrationData['phone'],
-        role: widget.registrationData['role'],
-        guardianPhone: _gPhone.text,
-        guardianName: _gName.text,
-      );
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (_) => const ElderHomeScreen()),
-            (_) => false);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString(),
-                style: AppTextStyles.body(14, color: AppColors.textWhite)),
-            backgroundColor: AppColors.red.withOpacity(0.9),
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg2,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                  icon:
-                      const Icon(Icons.arrow_back, color: AppColors.textWhite),
-                  onPressed: () {
-                    if (Navigator.canPop(context)) {
-                      Navigator.pop(context);
-                    } else {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const RegistrationScreen()),
-                      );
-                    }
-                  }),
-              const SizedBox(height: 8),
-              Text('CONNECT GUARDIAN',
-                  style: AppTextStyles.orbitron(22, weight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: const LinearProgressIndicator(
-                      value: 1.0,
-                      backgroundColor: AppColors.bg5,
-                      color: AppColors.cyan,
-                      minHeight: 4)),
-              const SizedBox(height: 4),
-              Text('Step 2: Guardian Setup',
-                  style: AppTextStyles.mono(11, color: AppColors.cyan)),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.bg4,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.cyan.withOpacity(0.3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded,
-                        color: AppColors.cyan),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text(
-                            'Your guardian will be notified when threats are detected and when you press SOS.',
-                            style: AppTextStyles.body(13))),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              CyberInput(
-                  label: 'Guardian\'s Mobile Number',
-                  hint: '+91 98765 43210',
-                  prefixIcon: Icons.phone_outlined,
-                  controller: _gPhone),
-              const SizedBox(height: 16),
-              CyberInput(
-                  label: 'Guardian\'s Name (optional)',
-                  hint: 'e.g. Ravi Kumar',
-                  prefixIcon: Icons.person_outline_rounded,
-                  controller: _gName),
-              const SizedBox(height: 40),
-              if (_loading)
-                const Center(
-                    child: CircularProgressIndicator(color: AppColors.cyan))
-              else ...[
-                CyberButton(label: 'COMPLETE SETUP →', onTap: _register),
-                const SizedBox(height: 14),
-                Center(
-                    child: GestureDetector(
-                  onTap: _register,
-                  child: Text('SKIP FOR NOW',
-                      style:
-                          AppTextStyles.mono(13, color: AppColors.textMuted)),
-                )),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ── Guardian Registration ─────────────────────────────────────
 class GuardianRegistrationScreen extends StatefulWidget {
   const GuardianRegistrationScreen({super.key});
@@ -592,6 +507,13 @@ class _GuardianRegistrationScreenState
     if (email.isEmpty || _pass.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please fill all fields')));
+      return;
+    }
+    final phoneClean = _phone.text.replaceAll(RegExp(r'\D'), '');
+    if (phoneClean.length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid 10-digit mobile number')),
+      );
       return;
     }
     if (!RegExp(r"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$").hasMatch(email)) {
@@ -673,10 +595,13 @@ class _GuardianRegistrationScreenState
         const SizedBox(height: 16),
         CyberInput(
             label: 'Mobile Number',
-            hint: '98765 43210',
+            hint: '9876543210',
             prefixIcon: Icons.phone_outlined,
             prefix: '+91 ',
-            controller: _phone),
+            controller: _phone,
+            keyboardType: TextInputType.number,
+            maxLength: 10,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
         const SizedBox(height: 16),
         CyberInput(
             label: 'Email Address',
@@ -884,11 +809,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 prefixIcon: Icons.lock_outline_rounded,
                 obscure: true,
                 controller: _pass,
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text('FORGOT PASSWORD?', style: AppTextStyles.mono(11, color: AppColors.primary)),
               ),
               const SizedBox(height: 28),
               if (_loading)

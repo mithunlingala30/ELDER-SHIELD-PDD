@@ -171,7 +171,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
         CyberButton(
           label: 'ENTER THE VAULT →',
           onTap: _selected == null ? null : () {
-            Navigator.pushReplacement(
+            Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => _selected == 'elder' 
                 ? const RegistrationScreen() 
@@ -285,119 +285,134 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final formContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 16),
+        Text('CREATE ACCOUNT', style: AppTextStyles.heading(28, weight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Text('Step 1 of 2: Your Details', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 2)),
+        const SizedBox(height: 24),
+        
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CyberInput(
+                label: 'FULL NAME',
+                hint: 'Enter your name',
+                prefixIcon: Icons.person_outline_rounded,
+                controller: _name,
+              ),
+              const SizedBox(height: 20),
+              CyberInput(
+                label: 'MOBILE NUMBER',
+                hint: '98765 43210',
+                prefixIcon: Icons.phone_outlined,
+                controller: _phone,
+                prefix: '+91 ',
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 20),
+              CyberInput(
+                label: 'EMAIL ADDRESS',
+                hint: 'you@secure.com',
+                prefixIcon: Icons.mail_outline_rounded,
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 20),
+              CyberInput(
+                label: 'PASSWORD',
+                hint: '••••••••',
+                prefixIcon: Icons.lock_outline_rounded,
+                obscure: _obscure,
+                controller: _pass,
+                suffixWidget: GestureDetector(
+                  onTap: () => setState(() => _obscure = !_obscure),
+                  child: Icon(_obscure ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted, size: 20),
+                ),
+              ),
+              const SizedBox(height: 32),
+              CyberButton(
+                label: 'NEXT: SET UP GUARDIAN →',
+                onTap: () {
+                  final email = _email.text.trim();
+                  if (email.isEmpty || _pass.text.isEmpty || _name.text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all fields')));
+                    return;
+                  }
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => GuardianSetupScreen(registrationData: {
+                    'name': _name.text.trim(),
+                    'phone': _phone.text.trim(),
+                    'email': email,
+                    'pass': _pass.text,
+                    'role': 'elder',
+                  })));
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        
+        Center(
+          child: Text('OR', style: AppTextStyles.mono(12, color: AppColors.textMuted)),
+        ),
+        const SizedBox(height: 24),
+        
+        CyberButton(
+          label: 'CONTINUE WITH GOOGLE',
+          type: CyberButtonType.ghost,
+          icon: Icons.g_mobiledata_rounded,
+          onTap: () {},
+        ),
+        const SizedBox(height: 32),
+        
+        Center(
+          child: GestureDetector(
+            onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+            child: RichText(
+              text: TextSpan(
+                text: "Already have an account? ",
+                style: AppTextStyles.body(14, color: AppColors.textSecondary),
+                children: [
+                  TextSpan(
+                    text: 'LOGIN →',
+                    style: AppTextStyles.orbitron(13, color: AppColors.primary, weight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 40),
+      ],
+    );
+
+    if (isWebDesktop(context)) {
+      return AuthWebSplitScreen(formChild: formContent);
+    }
+
     return Scaffold(
       body: PremiumBackground(
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-                  onPressed: () => Navigator.pop(context)
-                ),
-                const SizedBox(height: 16),
-                Text('CREATE ACCOUNT', style: AppTextStyles.heading(28, weight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Text('Step 1 of 2: Your Details', style: AppTextStyles.mono(11, color: AppColors.primary).copyWith(letterSpacing: 2)),
-                const SizedBox(height: 24),
-                
-                GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CyberInput(
-                        label: 'FULL NAME',
-                        hint: 'Enter your name',
-                        prefixIcon: Icons.person_outline_rounded,
-                        controller: _name,
-                      ),
-                      const SizedBox(height: 20),
-                      CyberInput(
-                        label: 'MOBILE NUMBER',
-                        hint: '98765 43210',
-                        prefixIcon: Icons.phone_outlined,
-                        controller: _phone,
-                        prefix: '+91 ',
-                        keyboardType: TextInputType.phone,
-                      ),
-                      const SizedBox(height: 20),
-                      CyberInput(
-                        label: 'EMAIL ADDRESS',
-                        hint: 'you@secure.com',
-                        prefixIcon: Icons.mail_outline_rounded,
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                      const SizedBox(height: 20),
-                      CyberInput(
-                        label: 'PASSWORD',
-                        hint: '••••••••',
-                        prefixIcon: Icons.lock_outline_rounded,
-                        obscure: _obscure,
-                        controller: _pass,
-                        suffixWidget: GestureDetector(
-                          onTap: () => setState(() => _obscure = !_obscure),
-                          child: Icon(_obscure ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted, size: 20),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      CyberButton(
-                        label: 'NEXT: SET UP GUARDIAN →',
-                        onTap: () {
-                          final email = _email.text.trim();
-                          if (email.isEmpty || _pass.text.isEmpty || _name.text.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all fields')));
-                            return;
-                          }
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => GuardianSetupScreen(registrationData: {
-                            'name': _name.text.trim(),
-                            'phone': _phone.text.trim(),
-                            'email': email,
-                            'pass': _pass.text,
-                            'role': 'elder',
-                          })));
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                
-                Center(
-                  child: Text('OR', style: AppTextStyles.mono(12, color: AppColors.textMuted)),
-                ),
-                const SizedBox(height: 24),
-                
-                CyberButton(
-                  label: 'CONTINUE WITH GOOGLE',
-                  type: CyberButtonType.ghost,
-                  icon: Icons.g_mobiledata_rounded,
-                  onTap: () {},
-                ),
-                const SizedBox(height: 32),
-                
-                Center(
-                  child: GestureDetector(
-                    onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => LoginScreen())),
-                    child: RichText(
-                      text: TextSpan(
-                        text: "Already have an account? ",
-                        style: AppTextStyles.body(14, color: AppColors.textSecondary),
-                        children: [
-                          TextSpan(
-                            text: 'LOGIN →',
-                            style: AppTextStyles.orbitron(13, color: AppColors.primary, weight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 40),
-              ],
-            ),
+            child: formContent,
           ),
         ),
       ),
@@ -470,7 +485,16 @@ class _GuardianSetupScreenState extends State<GuardianSetupScreen> {
               IconButton(
                   icon:
                       const Icon(Icons.arrow_back, color: AppColors.textWhite),
-                  onPressed: () => Navigator.pop(context)),
+                  onPressed: () {
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    } else {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => const RegistrationScreen()),
+                      );
+                    }
+                  }),
               const SizedBox(height: 8),
               Text('CONNECT GUARDIAN',
                   style: AppTextStyles.orbitron(22, weight: FontWeight.w700)),
@@ -622,84 +646,99 @@ class _GuardianRegistrationScreenState
 
   @override
   Widget build(BuildContext context) {
+    final formContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconButton(
+            icon:
+                const Icon(Icons.arrow_back, color: AppColors.textWhite),
+            onPressed: () {
+              if (Navigator.canPop(context)) {
+                Navigator.pop(context);
+              } else {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+                );
+              }
+            }),
+        Text('GUARDIAN ACCOUNT',
+            style: AppTextStyles.orbitron(22, weight: FontWeight.w700)),
+        const SizedBox(height: 24),
+        CyberInput(
+            label: 'Full Name',
+            hint: 'Your name',
+            prefixIcon: Icons.person_outline_rounded,
+            controller: _name),
+        const SizedBox(height: 16),
+        CyberInput(
+            label: 'Mobile Number',
+            hint: '98765 43210',
+            prefixIcon: Icons.phone_outlined,
+            prefix: '+91 ',
+            controller: _phone),
+        const SizedBox(height: 16),
+        CyberInput(
+            label: 'Email Address',
+            hint: 'you@email.com',
+            prefixIcon: Icons.mail_outline_rounded,
+            controller: _email),
+        const SizedBox(height: 16),
+        CyberInput(
+            label: 'Password',
+            hint: '••••••••',
+            prefixIcon: Icons.lock_outline_rounded,
+            obscure: true,
+            controller: _pass),
+        const SizedBox(height: 16),
+        CyberInput(
+            label: 'Elder Referral Code (required)',
+            hint: 'ESXXXXXX — ask your elder for this code',
+            prefixIcon: Icons.qr_code_scanner_rounded,
+            controller: _referralCode),
+        const SizedBox(height: 48),
+        if (_loading)
+          const Center(
+              child: CircularProgressIndicator(color: AppColors.cyan))
+        else ...[
+          CyberButton(
+            label: 'CREATE GUARDIAN ACCOUNT →',
+            onTap: _register,
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: GestureDetector(
+              onTap: () => Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const LoginScreen())),
+              child: RichText(
+                text: TextSpan(
+                  text: "Already have an account? ",
+                  style: AppTextStyles.body(14,
+                      color: AppColors.textSecondary),
+                  children: [
+                    TextSpan(
+                        text: 'LOGIN →',
+                        style: AppTextStyles.orbitron(13,
+                            color: AppColors.cyan))
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (isWebDesktop(context)) {
+      return AuthWebSplitScreen(formChild: formContent);
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg2,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                  icon:
-                      const Icon(Icons.arrow_back, color: AppColors.textWhite),
-                  onPressed: () => Navigator.pop(context)),
-              Text('GUARDIAN ACCOUNT',
-                  style: AppTextStyles.orbitron(22, weight: FontWeight.w700)),
-              const SizedBox(height: 24),
-              CyberInput(
-                  label: 'Full Name',
-                  hint: 'Your name',
-                  prefixIcon: Icons.person_outline_rounded,
-                  controller: _name),
-              const SizedBox(height: 16),
-              CyberInput(
-                  label: 'Mobile Number',
-                  hint: '98765 43210',
-                  prefixIcon: Icons.phone_outlined,
-                  prefix: '+91 ',
-                  controller: _phone),
-              const SizedBox(height: 16),
-              CyberInput(
-                  label: 'Email Address',
-                  hint: 'you@email.com',
-                  prefixIcon: Icons.mail_outline_rounded,
-                  controller: _email),
-              const SizedBox(height: 16),
-              CyberInput(
-                  label: 'Password',
-                  hint: '••••••••',
-                  prefixIcon: Icons.lock_outline_rounded,
-                  obscure: true,
-                  controller: _pass),
-              const SizedBox(height: 16),
-              CyberInput(
-                  label: 'Elder Referral Code (required)',
-                  hint: 'ESXXXXXX — ask your elder for this code',
-                  prefixIcon: Icons.qr_code_scanner_rounded,
-                  controller: _referralCode),
-              const SizedBox(height: 48),
-              if (_loading)
-                const Center(
-                    child: CircularProgressIndicator(color: AppColors.cyan))
-              else ...[
-                CyberButton(
-                  label: 'CREATE GUARDIAN ACCOUNT →',
-                  onTap: _register,
-                ),
-                const SizedBox(height: 24),
-                Center(
-                  child: GestureDetector(
-                    onTap: () => Navigator.pushReplacement(context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen())),
-                    child: RichText(
-                      text: TextSpan(
-                        text: "Already have an account? ",
-                        style: AppTextStyles.body(14,
-                            color: AppColors.textSecondary),
-                        children: [
-                          TextSpan(
-                              text: 'LOGIN →',
-                              style: AppTextStyles.orbitron(13,
-                                  color: AppColors.cyan))
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          child: formContent,
         ),
       ),
     );

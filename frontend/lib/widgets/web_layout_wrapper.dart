@@ -12,7 +12,7 @@ import '../screens/elder/sos_screen.dart';
 /// Helper to detect if app is running on Web or Desktop wide viewport.
 bool isWebDesktop(BuildContext context) {
   return (kIsWeb || TargetPlatform.macOS == defaultTargetPlatform || TargetPlatform.windows == defaultTargetPlatform || TargetPlatform.linux == defaultTargetPlatform) &&
-      MediaQuery.of(context).size.width >= 800;
+      MediaQuery.of(context).size.width >= 700;
 }
 
 class WebLayoutWrapper extends StatelessWidget {
@@ -59,99 +59,110 @@ class WebLayoutWrapper extends StatelessWidget {
         children: [
           // Background ambient mesh glows
           Positioned(
-            top: -100,
-            left: MediaQuery.of(context).size.width * 0.2,
+            top: -120,
+            left: MediaQuery.of(context).size.width * 0.15,
             child: Container(
-              width: 500,
-              height: 500,
+              width: 600,
+              height: 600,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primary.withOpacity(0.12),
+                color: AppColors.primary.withOpacity(0.14),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.15),
-                    blurRadius: 150,
-                    spreadRadius: 80,
+                    color: AppColors.primary.withOpacity(0.18),
+                    blurRadius: 180,
+                    spreadRadius: 100,
                   )
                 ],
               ),
             ),
           ),
           Positioned(
-            top: 200,
+            bottom: -100,
             right: -50,
             child: Container(
-              width: 450,
-              height: 450,
+              width: 500,
+              height: 500,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.secondary.withOpacity(0.08),
+                color: AppColors.secondary.withOpacity(0.1),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.secondary.withOpacity(0.1),
-                    blurRadius: 160,
-                    spreadRadius: 60,
+                    color: AppColors.secondary.withOpacity(0.12),
+                    blurRadius: 180,
+                    spreadRadius: 80,
                   )
                 ],
               ),
             ),
           ),
 
-          // Content with Top Header
+          // Main Layout Column
           Column(
             children: [
               // Premium Web Header Navigation Bar
               ClipRect(
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                   child: Container(
-                    height: 72,
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    height: 76,
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
                     decoration: BoxDecoration(
-                      color: AppColors.bg2.withOpacity(0.8),
+                      color: AppColors.bg2.withOpacity(0.85),
                       border: Border(
                         bottom: BorderSide(color: Colors.white.withOpacity(0.08)),
                       ),
                     ),
                     child: Row(
                       children: [
-                        // Left: Brand Logo & Title
+                        // Left: Brand Logo & Real-time Live Status Badge
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                                color: AppColors.primary.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.primary.withOpacity(0.4)),
                                 boxShadow: const [
-                                  BoxShadow(color: AppColors.primaryGlow, blurRadius: 12)
+                                  BoxShadow(color: AppColors.primaryGlow, blurRadius: 16)
                                 ],
                               ),
-                              child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 24),
+                              child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 26),
                             ),
                             const SizedBox(width: 14),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'ELDERSHIELD',
-                                  style: AppTextStyles.heading(18, weight: FontWeight.w800).copyWith(letterSpacing: 2),
-                                ),
                                 Row(
                                   children: [
+                                    Text(
+                                      'ELDERSHIELD',
+                                      style: AppTextStyles.heading(19, weight: FontWeight.w900).copyWith(letterSpacing: 2.5),
+                                    ),
+                                    const SizedBox(width: 8),
                                     Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.success,
-                                        shape: BoxShape.circle,
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary.withOpacity(0.2),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                                      ),
+                                      child: Text(
+                                        'WEB LIVE',
+                                        style: AppTextStyles.mono(9, color: AppColors.primary, weight: FontWeight.bold),
                                       ),
                                     ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    _PulseDot(),
                                     const SizedBox(width: 6),
                                     Text(
-                                      role == 'elder' ? 'PROTECTED SENIOR' : 'GUARDIAN MONITOR',
+                                      role == 'elder' ? 'PROTECTED SENIOR PORTAL' : 'GUARDIAN HQ COMMAND CENTER',
                                       style: AppTextStyles.mono(10, color: AppColors.textSecondary, weight: FontWeight.bold),
                                     ),
                                   ],
@@ -173,16 +184,17 @@ class WebLayoutWrapper extends StatelessWidget {
                               child: InkWell(
                                 onTap: () => onTabSelected(i),
                                 borderRadius: BorderRadius.circular(12),
-                                hoverColor: Colors.white.withOpacity(0.05),
+                                hoverColor: Colors.white.withOpacity(0.06),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 200),
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: isActive ? AppColors.primary.withOpacity(0.15) : Colors.transparent,
+                                    color: isActive ? AppColors.primary.withOpacity(0.18) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: isActive ? AppColors.primary.withOpacity(0.4) : Colors.transparent,
+                                      color: isActive ? AppColors.primary.withOpacity(0.5) : Colors.transparent,
                                     ),
+                                    boxShadow: isActive ? [BoxShadow(color: AppColors.primary.withOpacity(0.2), blurRadius: 12)] : [],
                                   ),
                                   child: Row(
                                     children: [
@@ -197,7 +209,7 @@ class WebLayoutWrapper extends StatelessWidget {
                                         style: AppTextStyles.mono(
                                           12,
                                           color: isActive ? AppColors.textWhite : AppColors.textSecondary,
-                                          weight: isActive ? FontWeight.w700 : FontWeight.w500,
+                                          weight: isActive ? FontWeight.w800 : FontWeight.w500,
                                         ),
                                       ),
                                     ],
@@ -221,8 +233,8 @@ class WebLayoutWrapper extends StatelessWidget {
                                   minimumSize: const Size(110, 42),
                                   padding: const EdgeInsets.symmetric(horizontal: 16),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  elevation: 4,
-                                  shadowColor: AppColors.error.withOpacity(0.5),
+                                  elevation: 6,
+                                  shadowColor: AppColors.error.withOpacity(0.6),
                                 ),
                                 icon: const Icon(Icons.sos_rounded, size: 20),
                                 label: Text('SOS', style: AppTextStyles.heading(14, weight: FontWeight.w800)),
@@ -233,7 +245,7 @@ class WebLayoutWrapper extends StatelessWidget {
                               const SizedBox(width: 14),
                             ],
 
-                            // Notifications bell
+                            // Notifications bell with badge
                             Consumer<NotificationProvider>(
                               builder: (context, provider, child) {
                                 final count = provider.unreadCount;
@@ -255,7 +267,7 @@ class WebLayoutWrapper extends StatelessWidget {
                                     decoration: BoxDecoration(
                                       color: Colors.white.withOpacity(0.05),
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: Colors.white.withOpacity(0.1)),
+                                      border: Border.all(color: Colors.white.withOpacity(0.12)),
                                     ),
                                     child: Stack(
                                       alignment: Alignment.center,
@@ -266,11 +278,12 @@ class WebLayoutWrapper extends StatelessWidget {
                                             top: 8,
                                             right: 8,
                                             child: Container(
-                                              width: 8,
-                                              height: 8,
+                                              width: 9,
+                                              height: 9,
                                               decoration: const BoxDecoration(
                                                 color: AppColors.error,
                                                 shape: BoxShape.circle,
+                                                boxShadow: [BoxShadow(color: AppColors.error, blurRadius: 6)],
                                               ),
                                             ),
                                           ),
@@ -283,13 +296,13 @@ class WebLayoutWrapper extends StatelessWidget {
 
                             const SizedBox(width: 14),
 
-                            // User Profile Avatar
+                            // User Profile Avatar Widget
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                               decoration: BoxDecoration(
                                 color: AppColors.bgGlass,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                                border: Border.all(color: Colors.white.withOpacity(0.12)),
                               ),
                               child: Row(
                                 children: [
@@ -304,7 +317,7 @@ class WebLayoutWrapper extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Text(
                                     user?.email?.split('@').first ?? 'User',
-                                    style: AppTextStyles.mono(12, color: AppColors.textWhite),
+                                    style: AppTextStyles.mono(12, color: AppColors.textWhite, weight: FontWeight.w600),
                                   ),
                                 ],
                               ),
@@ -317,11 +330,11 @@ class WebLayoutWrapper extends StatelessWidget {
                 ),
               ),
 
-              // Main Canvas Box centered with 1360px max width
+              // Main Canvas Box centered with 1400px max width
               Expanded(
                 child: Center(
                   child: Container(
-                    constraints: const BoxConstraints(maxWidth: 1360),
+                    constraints: const BoxConstraints(maxWidth: 1400),
                     child: child,
                   ),
                 ),
@@ -329,6 +342,43 @@ class WebLayoutWrapper extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PulseDot extends StatefulWidget {
+  @override
+  State<_PulseDot> createState() => _PulseDotState();
+}
+
+class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.4, end: 1.0).animate(_ctrl),
+      child: Container(
+        width: 7,
+        height: 7,
+        decoration: const BoxDecoration(
+          color: AppColors.success,
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: AppColors.success, blurRadius: 6)],
+        ),
       ),
     );
   }

@@ -18,7 +18,9 @@ class GuardianProfileScreen extends StatelessWidget {
             Row(children: [
               IconButton(
                   icon: const Icon(Icons.arrow_back, color: AppColors.textWhite),
-                  onPressed: () => Navigator.pop(context)),
+                  onPressed: () {
+                    if (Navigator.canPop(context)) Navigator.pop(context);
+                  }),
               Text('MY ACCOUNT',
                   style: AppTextStyles.orbitron(18, weight: FontWeight.w700)),
             ]),

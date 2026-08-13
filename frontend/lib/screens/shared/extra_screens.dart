@@ -28,7 +28,9 @@ class _OtpCheckerScreenState extends State<OtpCheckerScreen> {
                 IconButton(
                     icon: const Icon(Icons.arrow_back,
                         color: AppColors.textWhite),
-                    onPressed: () => Navigator.pop(context)),
+                    onPressed: () {
+                      if (Navigator.canPop(context)) Navigator.pop(context);
+                    }),
                 Text('OTP SAFE CHECK',
                     style: AppTextStyles.orbitron(18, weight: FontWeight.w700)),
               ]),
@@ -229,7 +231,9 @@ class _ScamReportScreenState extends State<ScamReportScreen> {
                       IconButton(
                           icon: const Icon(Icons.arrow_back,
                               color: AppColors.textWhite),
-                          onPressed: () => Navigator.pop(context)),
+                          onPressed: () {
+                            if (Navigator.canPop(context)) Navigator.pop(context);
+                          }),
                       Column(crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                         Text('REPORT A SCAM',
@@ -470,7 +474,9 @@ class _LanguageScreenState extends State<LanguageScreen> {
               padding: const EdgeInsets.all(20),
               child: CyberButton(
                   label: 'CONTINUE →',
-                  onTap: () => Navigator.pop(context)),
+                  onTap: () {
+                    if (Navigator.canPop(context)) Navigator.pop(context);
+                  }),
             ),
           ],
         ),
@@ -582,7 +588,9 @@ class ProPlansScreen extends StatelessWidget {
                 const Spacer(),
                 IconButton(
                     icon: const Icon(Icons.close, color: AppColors.textSecondary),
-                    onPressed: () => Navigator.pop(context)),
+                    onPressed: () {
+                      if (Navigator.canPop(context)) Navigator.pop(context);
+                    }),
               ]),
               const SizedBox(height: 4),
               Container(
@@ -746,7 +754,9 @@ class HelpScreen extends StatelessWidget {
                 IconButton(
                     icon: const Icon(Icons.arrow_back,
                         color: AppColors.textWhite),
-                    onPressed: () => Navigator.pop(context)),
+                    onPressed: () {
+                      if (Navigator.canPop(context)) Navigator.pop(context);
+                    }),
                 Text('HELP CENTER',
                     style:
                         AppTextStyles.orbitron(18, weight: FontWeight.w700)),

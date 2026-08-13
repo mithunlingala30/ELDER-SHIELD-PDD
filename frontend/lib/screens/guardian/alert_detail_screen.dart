@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/web_layout_wrapper.dart';
 import '../../services/auth_service.dart';
 import '../../services/sms_service.dart';
 import '../../services/notification_service.dart';
@@ -49,6 +48,206 @@ class AlertDetailScreen extends StatelessWidget {
       timeStr = DateFormat('hh:mm a').format((data['timestamp'] as Timestamp).toDate());
     }
 
+    final isDesktop = isWebDesktop(context);
+
+    final riskHeaderCard = GlassCard(
+      borderColor: color.withOpacity(0.4),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          RiskScoreCircle(score: score, size: 140),
+          const SizedBox(height: 24),
+          Text(
+            '${levelStr.toUpperCase()} RISK DETECTED',
+            style: AppTextStyles.heading(20, color: color),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Detected at $timeStr via ${data['type']}',
+            style: AppTextStyles.body(14, color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+
+    final transmissionContentCard = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('TRANSMISSION CONTENT', style: AppTextStyles.heading(12, color: AppColors.primary)),
+        const SizedBox(height: 12),
+        GlassCard(
+          opacity: 0.12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.person_pin_rounded, color: AppColors.primary, size: 20),
+                  const SizedBox(width: 8),
+                  Text('SENDER: $sender', style: AppTextStyles.mono(13, color: AppColors.textWhite)),
+                ],
+              ),
+              const Divider(height: 32, color: Color(0x22FFFFFF)),
+              Text(
+                body,
+                style: AppTextStyles.body(16, color: AppColors.textWhite, weight: FontWeight.w500),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final actionsSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('INTERVENTION ACTIONS', style: AppTextStyles.heading(12, color: AppColors.primary)),
+        const SizedBox(height: 12),
+        CyberButton(
+          label: 'CALL ELDER IMMEDIATELY',
+          icon: Icons.call,
+          type: CyberButtonType.success,
+          onTap: () async {
+            final user = AuthService().currentUser;
+            if (user != null) {
+              final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+              final phone = doc.data()?['monitoredElderPhone'] as String? ?? '';
+              if (phone.isNotEmpty) {
+                final Uri telUri = Uri(scheme: 'tel', path: phone);
+                if (await canLaunchUrl(telUri)) {
+                  await launchUrl(telUri);
+                  return;
+                }
+              }
+            }
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('No elder phone number found. Please ensure an elder is linked.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+        CyberButton(
+          label: 'BLOCK SENDER',
+          icon: Icons.block,
+          type: CyberButtonType.danger,
+          onTap: () {
+            showDialog(
+              context: context,
+              builder: (ctx) => Dialog(
+                backgroundColor: AppColors.bg3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  side: BorderSide(color: AppColors.error.withOpacity(0.5), width: 1.5),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withOpacity(0.15),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.error.withOpacity(0.4), width: 1.5),
+                        ),
+                        child: const Icon(Icons.block_rounded, color: AppColors.error, size: 44),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'SENDER BLOCKED',
+                        style: AppTextStyles.orbitron(18, color: AppColors.error, weight: FontWeight.w800),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Sender "$sender" has been successfully blocked.\nAll future transmissions from this number will be intercepted.',
+                        style: AppTextStyles.body(13, color: AppColors.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        child: CyberButton(
+                          label: 'OK',
+                          type: CyberButtonType.danger,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: AppColors.bg1,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    IconButton.filled(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.bgGlass,
+                        foregroundColor: AppColors.textWhite,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Text('SECURE INCIDENT LOG INSPECTOR', style: AppTextStyles.heading(22)),
+                  ],
+                ),
+                const SizedBox(height: 32),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 40,
+                      child: Column(
+                        children: [
+                          riskHeaderCard,
+                          const SizedBox(height: 24),
+                          actionsSection,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 32),
+                    Expanded(
+                      flex: 60,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          transmissionContentCard,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: PremiumBackground(
         child: SafeArea(
@@ -73,139 +272,13 @@ class AlertDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
 
-                GlassCard(
-                  borderColor: color.withOpacity(0.4),
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      RiskScoreCircle(score: score, size: 140),
-                      const SizedBox(height: 24),
-                      Text(
-                        '${levelStr.toUpperCase()} RISK DETECTED',
-                        style: AppTextStyles.heading(20, color: color),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Detected at $timeStr via ${data['type']}',
-                        style: AppTextStyles.body(14, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
+                riskHeaderCard,
                 const SizedBox(height: 24),
 
-                Text('TRANSMISSION CONTENT', style: AppTextStyles.heading(12, color: AppColors.primary)),
-                const SizedBox(height: 12),
-                GlassCard(
-                  opacity: 0.12,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.person_pin_rounded, color: AppColors.primary, size: 20),
-                          const SizedBox(width: 8),
-                          Text('SENDER: $sender', style: AppTextStyles.mono(13, color: AppColors.textWhite)),
-                        ],
-                      ),
-                      const Divider(height: 32, color: Color(0x22FFFFFF)),
-                      Text(
-                        body,
-                        style: AppTextStyles.body(16, color: AppColors.textWhite, weight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                ),
+                transmissionContentCard,
                 const SizedBox(height: 24),
 
-                Text('INTERVENTION ACTIONS', style: AppTextStyles.heading(12, color: AppColors.primary)),
-                const SizedBox(height: 12),
-                CyberButton(
-                  label: 'CALL ELDER IMMEDIATELY',
-                  icon: Icons.call,
-                  type: CyberButtonType.success,
-                  onTap: () async {
-                    final user = AuthService().currentUser;
-                    if (user != null) {
-                      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
-                      final phone = doc.data()?['monitoredElderPhone'] as String? ?? '';
-                      if (phone.isNotEmpty) {
-                        final Uri telUri = Uri(scheme: 'tel', path: phone);
-                        if (await canLaunchUrl(telUri)) {
-                          await launchUrl(telUri);
-                          return;
-                        }
-                      }
-                    }
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('No elder phone number found. Please ensure an elder is linked.'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                CyberButton(
-                  label: 'BLOCK SENDER',
-                  icon: Icons.block,
-                  type: CyberButtonType.danger,
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => Dialog(
-                        backgroundColor: AppColors.bg3,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          side: BorderSide(color: AppColors.error.withOpacity(0.5), width: 1.5),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(18),
-                                decoration: BoxDecoration(
-                                  color: AppColors.error.withOpacity(0.15),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: AppColors.error.withOpacity(0.4), width: 1.5),
-                                ),
-                                child: const Icon(Icons.block_rounded, color: AppColors.error, size: 44),
-                              ),
-                              const SizedBox(height: 20),
-                              Text(
-                                'SENDER BLOCKED',
-                                style: AppTextStyles.orbitron(18, color: AppColors.error, weight: FontWeight.w800),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Sender "$sender" has been successfully blocked.\nAll future transmissions from this number will be intercepted.',
-                                style: AppTextStyles.body(13, color: AppColors.textSecondary),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 24),
-                              SizedBox(
-                                width: double.infinity,
-                                child: CyberButton(
-                                  label: 'OK',
-                                  type: CyberButtonType.danger,
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    Navigator.pop(context);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                actionsSection,
                 const SizedBox(height: 32),
               ],
             ),
@@ -225,32 +298,7 @@ class AlertHistoryScreen extends StatefulWidget {
 }
 
 class _AlertHistoryScreenState extends State<AlertHistoryScreen> {
-  final SmsQuery _query = SmsQuery();
-  List<SmsMessage> _localMessages = [];
-  bool _loadingLocal = true;
   String _searchQuery = "";
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchLocalSms();
-  }
-
-  Future<void> _fetchLocalSms() async {
-    setState(() => _loadingLocal = true);
-    var permission = await Permission.sms.request();
-    if (permission.isGranted) {
-      final messages = await _query.querySms(kinds: [SmsQueryKind.inbox], count: 50);
-      if (mounted) {
-        setState(() {
-          _localMessages = messages;
-          _loadingLocal = false;
-        });
-      }
-    } else {
-      if (mounted) setState(() => _loadingLocal = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -263,11 +311,9 @@ class _AlertHistoryScreenState extends State<AlertHistoryScreen> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-            onPressed: () => Navigator.pop(context),
-          ),
+          automaticallyImplyLeading: false,
           title: Text('MESSAGE HUB', style: AppTextStyles.heading(20)),
+          centerTitle: true,
           bottom: TabBar(
             indicatorColor: AppColors.primary,
             indicatorWeight: 3,
@@ -286,8 +332,7 @@ class _AlertHistoryScreenState extends State<AlertHistoryScreen> {
               children: [
                 _ElderAlertsView(userUid: user?.uid),
                 _LocalInboxView(
-                  messages: _localMessages,
-                  loading: _loadingLocal,
+                  userUid: user?.uid,
                   searchQuery: _searchQuery,
                   onSearch: (v) => setState(() => _searchQuery = v),
                 ),
@@ -370,101 +415,222 @@ class _ElderAlertsView extends StatelessWidget {
 }
 
 class _LocalInboxView extends StatelessWidget {
-  final List<SmsMessage> messages;
-  final bool loading;
+  final String? userUid;
   final String searchQuery;
   final Function(String) onSearch;
 
   const _LocalInboxView({
-    required this.messages,
-    required this.loading,
+    required this.userUid,
     required this.searchQuery,
     required this.onSearch,
   });
 
+  RiskLevel _getRiskLevel(Map<String, dynamic> data) {
+    final rl = (data['riskLevel'] as String? ?? '').toUpperCase();
+    if (rl == 'HIGH') return RiskLevel.high;
+    if (rl == 'SUSPICIOUS') return RiskLevel.suspicious;
+    final score = (data['riskScore'] as num?)?.toInt() ?? 0;
+    if (score >= 70) return RiskLevel.high;
+    if (score >= 35) return RiskLevel.suspicious;
+    return RiskLevel.safe;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filtered = messages.where((m) => 
-      (m.body ?? "").toLowerCase().contains(searchQuery.toLowerCase()) ||
-      (m.sender ?? "").toLowerCase().contains(searchQuery.toLowerCase())
-    ).toList();
+    if (userUid == null) {
+      return Center(
+        child: Text('Please log in to view inbox', style: AppTextStyles.body(16, color: AppColors.textMuted)),
+      );
+    }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
-            ),
-            child: TextField(
-              onChanged: onSearch,
-              style: AppTextStyles.body(14),
-              decoration: InputDecoration(
-                hintText: 'Search local transmissions...',
-                hintStyle: AppTextStyles.body(14, color: AppColors.textMuted),
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary, size: 20),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+    // Step 1: Resolve the linked elder UID from the guardian's Firestore profile
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(userUid).snapshots(),
+      builder: (context, guardianSnap) {
+        String elderId = '';
+        if (guardianSnap.hasData && guardianSnap.data!.exists) {
+          try {
+            elderId = guardianSnap.data!.get('monitoredElderId') ?? '';
+          } catch (_) {}
+        }
+
+        return Column(
+          children: [
+            // Search bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                ),
+                child: TextField(
+                  onChanged: onSearch,
+                  style: AppTextStyles.body(14),
+                  decoration: InputDecoration(
+                    hintText: 'Search local transmissions...',
+                    hintStyle: AppTextStyles.body(14, color: AppColors.textMuted),
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary, size: 20),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-              : filtered.isEmpty
-                  ? Center(child: Text('No transmissions found', style: AppTextStyles.body(16, color: AppColors.textMuted)))
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (_, i) {
-                        final msg = filtered[i];
-                        final sender = msg.sender ?? "Unknown";
-                        final body = msg.body ?? "";
-                        final date = msg.date ?? DateTime.now();
-                        
-                        bool isSus = body.toLowerCase().contains('otp') || body.toLowerCase().contains('win') || body.contains('₹');
-                        final level = isSus ? RiskLevel.suspicious : RiskLevel.safe;
+            // Step 2: Stream elder's SMS alerts
+            Expanded(
+              child: elderId.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.link_off_rounded, size: 64, color: AppColors.textMuted.withOpacity(0.4)),
+                          const SizedBox(height: 16),
+                          Text('No elder linked yet', style: AppTextStyles.body(16, color: AppColors.textMuted)),
+                          const SizedBox(height: 8),
+                          Text('Link an elder to view their inbox here', style: AppTextStyles.mono(11, color: AppColors.textMuted)),
+                        ],
+                      ),
+                    )
+                  : StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(elderId)
+                          .collection('alerts')
+                          .orderBy('timestamp', descending: true)
+                          .limit(100)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+                        }
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.error.withOpacity(0.6)),
+                                const SizedBox(height: 12),
+                                Text('Could not load messages', style: AppTextStyles.body(15, color: AppColors.textMuted)),
+                                const SizedBox(height: 6),
+                                Text('Check your connection and try again', style: AppTextStyles.mono(11, color: AppColors.textMuted)),
+                              ],
+                            ),
+                          );
+                        }
 
-                        return GlassCard(
-                          padding: const EdgeInsets.all(16),
-                          onTap: () {
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => AlertDetailScreen(alertData: {
-                              'sender': sender,
-                              'body': body,
-                              'riskLevel': isSus ? 'SUSPICIOUS' : 'SAFE',
-                              'type': 'LOCAL SMS',
-                              'timestamp': Timestamp.fromDate(date),
-                            })));
-                          },
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        // Apply client-side filters
+                        final q = searchQuery.toLowerCase();
+                        final allDocs = snapshot.hasData ? snapshot.data!.docs : <QueryDocumentSnapshot>[];
+                        final smsDocs = allDocs.where((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          final type = (data['type'] as String? ?? '').toUpperCase();
+                          return type == 'SMS';
+                        }).toList();
+
+                        if (smsDocs.isEmpty) {
+                          return Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.inbox_rounded, size: 64, color: AppColors.textMuted.withOpacity(0.4)),
+                                const SizedBox(height: 16),
+                                Text('No inbox messages saved yet', style: AppTextStyles.body(16, color: AppColors.textMuted)),
+                                const SizedBox(height: 8),
+                                Text("Messages sync automatically from the elder's device", style: AppTextStyles.mono(11, color: AppColors.textMuted)),
+                              ],
+                            ),
+                          );
+                        }
+
+                        final docs = q.isEmpty
+                            ? smsDocs
+                            : smsDocs.where((doc) {
+                                final data = doc.data() as Map<String, dynamic>;
+                                final sender = (data['sender'] as String? ?? '').toLowerCase();
+                                final body = (data['body'] as String? ?? '').toLowerCase();
+                                return sender.contains(q) || body.contains(q);
+                              }).toList();
+
+                        if (docs.isEmpty) {
+                          return Center(child: Text('No transmissions match your search', style: AppTextStyles.body(16, color: AppColors.textMuted)));
+                        }
+
+
+                        return ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          itemCount: docs.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (_, i) {
+                            final data = docs[i].data() as Map<String, dynamic>;
+                            final sender = data['sender'] as String? ?? 'Unknown';
+                            final body = data['body'] as String? ?? '';
+                            final ts = data['timestamp'] as Timestamp?;
+                            final date = ts?.toDate() ?? DateTime.now();
+                            final level = _getRiskLevel(data);
+                            final riskLabel = level == RiskLevel.high ? 'HIGH RISK' : level == RiskLevel.suspicious ? 'SUSPICIOUS' : 'SAFE';
+                            final isUnread = data['status'] == 'UNREAD';
+
+                            return GlassCard(
+                              padding: const EdgeInsets.all(16),
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlertDetailScreen(alertData: data))),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(sender, style: AppTextStyles.mono(14, color: AppColors.primary, weight: FontWeight.bold)),
-                                  const Spacer(),
-                                  RiskBadge(label: isSus ? 'SUSPICIOUS' : 'SAFE', level: level),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          sender,
+                                          style: AppTextStyles.mono(14, color: AppColors.primary, weight: FontWeight.bold),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      RiskBadge(label: riskLabel, level: level),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    body,
+                                    style: AppTextStyles.body(14, color: AppColors.textSecondary),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.access_time_rounded, size: 12, color: AppColors.textMuted),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        DateFormat('dd MMM, hh:mm a').format(date),
+                                        style: AppTextStyles.mono(10, color: AppColors.textMuted),
+                                      ),
+                                      if (isUnread) ...[
+                                        const Spacer(),
+                                        Container(
+                                          width: 8, height: 8,
+                                          decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
-                              Text(body, style: AppTextStyles.body(14, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
-                              const SizedBox(height: 12),
-                              Text(DateFormat('dd MMM, hh:mm a').format(date), style: AppTextStyles.mono(10, color: AppColors.textMuted)),
-                            ],
-                          ),
+                            );
+                          },
                         );
                       },
                     ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
+
 
 // ── Manage Elders ─────────────────────────────────────────────
 class ManageEldersScreen extends StatelessWidget {
@@ -639,10 +805,29 @@ class WeeklyReportScreen extends StatelessWidget {
                     return const Center(child: CircularProgressIndicator(color: AppColors.primary));
                   }
 
+                  // Build a list of days from Monday of this week up to today only
+                  final now = DateTime.now();
+                  // weekday: Mon=1 ... Sun=7
+                  final mondayOfWeek = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+                  final daysElapsed = now.weekday; // 1=Mon, 7=Sun → number of days to show
+                  final dayLabels = <String>[];
+                  final dayDates = <String>[]; // 'yyyy-MM-dd' keys for bucketing
+                  for (int i = 0; i < daysElapsed; i++) {
+                    final d = mondayOfWeek.add(Duration(days: i));
+                    dayLabels.add(DateFormat('E').format(d)); // Mon, Tue …
+                    dayDates.add(DateFormat('yyyy-MM-dd').format(d));
+                  }
+
                   int total = 0, dangerous = 0, suspicious = 0;
-                  final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                  // Map keyed by 'yyyy-MM-dd'
                   Map<String, Map<String, int>> dailyStats = {
-                    for (var d in days) d: {'high': 0, 'suspicious': 0, 'safe': 0}
+                    for (var d in dayDates) d: {'high': 0, 'suspicious': 0, 'safe': 0}
+                  };
+
+                  // Keep a full map for PDF report (keyed by short day name)
+                  final Map<String, Map<String, int>> dailyStatsByName = {
+                    for (int i = 0; i < dayLabels.length; i++)
+                      dayLabels[i]: {'high': 0, 'suspicious': 0, 'safe': 0}
                   };
 
                   if (alertSnap.hasData) {
@@ -652,15 +837,19 @@ class WeeklyReportScreen extends StatelessWidget {
                       final risk = data['riskLevel'] as String?;
                       final ts = data['timestamp'] as Timestamp?;
                       if (ts != null) {
-                        final dayName = DateFormat('E', 'en_US').format(ts.toDate());
+                        final alertDate = DateFormat('yyyy-MM-dd').format(ts.toDate());
+                        final alertDayName = DateFormat('E').format(ts.toDate());
                         if (risk == 'HIGH') {
                           dangerous++;
-                          if (dailyStats.containsKey(dayName)) dailyStats[dayName]!['high'] = (dailyStats[dayName]!['high'] ?? 0) + 1;
+                          if (dailyStats.containsKey(alertDate)) dailyStats[alertDate]!['high'] = (dailyStats[alertDate]!['high'] ?? 0) + 1;
+                          if (dailyStatsByName.containsKey(alertDayName)) dailyStatsByName[alertDayName]!['high'] = (dailyStatsByName[alertDayName]!['high'] ?? 0) + 1;
                         } else if (risk == 'SUSPICIOUS') {
                           suspicious++;
-                          if (dailyStats.containsKey(dayName)) dailyStats[dayName]!['suspicious'] = (dailyStats[dayName]!['suspicious'] ?? 0) + 1;
+                          if (dailyStats.containsKey(alertDate)) dailyStats[alertDate]!['suspicious'] = (dailyStats[alertDate]!['suspicious'] ?? 0) + 1;
+                          if (dailyStatsByName.containsKey(alertDayName)) dailyStatsByName[alertDayName]!['suspicious'] = (dailyStatsByName[alertDayName]!['suspicious'] ?? 0) + 1;
                         } else {
-                          if (dailyStats.containsKey(dayName)) dailyStats[dayName]!['safe'] = (dailyStats[dayName]!['safe'] ?? 0) + 1;
+                          if (dailyStats.containsKey(alertDate)) dailyStats[alertDate]!['safe'] = (dailyStats[alertDate]!['safe'] ?? 0) + 1;
+                          if (dailyStatsByName.containsKey(alertDayName)) dailyStatsByName[alertDayName]!['safe'] = (dailyStatsByName[alertDayName]!['safe'] ?? 0) + 1;
                         }
                       }
                     }
@@ -673,11 +862,6 @@ class WeeklyReportScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-                              onPressed: () => Navigator.pop(context),
-                            ),
-                            const SizedBox(width: 8),
                             Text('SECURITY REPORT', style: AppTextStyles.heading(24)),
                           ],
                         ),
@@ -714,25 +898,32 @@ class WeeklyReportScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 32),
                         Text('DAILY THREAT ACTIVITY', style: AppTextStyles.heading(18)),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${DateFormat('d MMM').format(mondayOfWeek)} – ${DateFormat('d MMM yyyy').format(now)}',
+                          style: AppTextStyles.mono(11, color: AppColors.textMuted),
+                        ),
+                        const SizedBox(height: 16),
                         
                         Container(
                           height: 180,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              for (var day in days)
+                              for (int i = 0; i < dayDates.length; i++)
                                 _ReportBar(
-                                  label: day,
-                                  high: dailyStats[day]!['high']!,
-                                  susp: dailyStats[day]!['suspicious']!,
-                                  safe: dailyStats[day]!['safe']!,
+                                  label: dayLabels[i],
+                                  high: dailyStats[dayDates[i]]!['high']!,
+                                  susp: dailyStats[dayDates[i]]!['suspicious']!,
+                                  safe: dailyStats[dayDates[i]]!['safe']!,
+                                  isToday: i == dayDates.length - 1,
                                 ),
                             ],
                           ),
                         ),
+
                         const SizedBox(height: 24),
 
                         Text('TRANSMISSION SUMMARY', style: AppTextStyles.heading(18)),
@@ -755,7 +946,7 @@ class WeeklyReportScreen extends StatelessWidget {
                               totalScanned: total,
                               blocked: dangerous,
                               safe: total - dangerous - suspicious,
-                              dailyStats: dailyStats,
+                              dailyStats: dailyStatsByName,
                             );
                           },
                         ),
@@ -775,11 +966,13 @@ class WeeklyReportScreen extends StatelessWidget {
 class _ReportBar extends StatelessWidget {
   final String label;
   final int high, susp, safe;
-  const _ReportBar({required this.label, required this.high, required this.susp, required this.safe});
+  final bool isToday;
+  const _ReportBar({required this.label, required this.high, required this.susp, required this.safe, this.isToday = false});
 
   @override
   Widget build(BuildContext context) {
     const double totalHeight = 130;
+    final bool hasData = high + susp + safe > 0;
     int totalDay = high + susp + safe;
     if (totalDay == 0) totalDay = 1;
 
@@ -787,21 +980,64 @@ class _ReportBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 24,
+          width: 28,
           height: totalHeight,
-          child: ClipRect(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (high > 0) Container(height: (high / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(4))),
-                if (susp > 0) Container(height: (susp / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.warning, borderRadius: BorderRadius.circular(4))),
-                if (safe > 0) Container(height: (safe / totalDay) * totalHeight, width: 8, decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(4))),
-              ],
-            ),
-          ),
+          child: hasData
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (high > 0) Container(
+                      height: (high / totalDay) * totalHeight,
+                      width: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.error,
+                        borderRadius: BorderRadius.circular(4),
+                        boxShadow: [BoxShadow(color: AppColors.error.withOpacity(0.4), blurRadius: 6)],
+                      ),
+                    ),
+                    if (susp > 0) Container(
+                      height: (susp / totalDay) * totalHeight,
+                      width: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.warning,
+                        borderRadius: BorderRadius.circular(4),
+                        boxShadow: [BoxShadow(color: AppColors.warning.withOpacity(0.4), blurRadius: 6)],
+                      ),
+                    ),
+                    if (safe > 0) Container(
+                      height: (safe / totalDay) * totalHeight,
+                      width: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.success,
+                        borderRadius: BorderRadius.circular(4),
+                        boxShadow: [BoxShadow(color: AppColors.success.withOpacity(0.4), blurRadius: 6)],
+                      ),
+                    ),
+                  ],
+                )
+              : Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: 4, width: 10,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
         ),
         const SizedBox(height: 6),
-        Text(label, style: AppTextStyles.mono(10, color: AppColors.textMuted)),
+        Text(
+          label,
+          style: AppTextStyles.mono(
+            10,
+            color: isToday ? AppColors.primary : AppColors.textMuted,
+            weight: isToday ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        if (isToday)
+          Container(width: 4, height: 4, margin: const EdgeInsets.only(top: 2),
+            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle)),
       ],
     );
   }
@@ -838,13 +1074,15 @@ class GuardianSettingsScreen extends StatelessWidget {
                   : const Stream.empty(),
                 builder: (context, elderSnapshot) {
                   String elderName = "Not linked";
-                  String actualElderId = elderId.isEmpty ? "Not linked" : elderId;
+                  String elderDisplayId = elderId.isEmpty ? "Not linked" : "Loading...";
                   String elderPhone = "Not linked";
 
                   if (elderSnapshot.hasData && elderSnapshot.data!.exists) {
                     final eData = elderSnapshot.data!.data() as Map<String, dynamic>;
                     elderName = eData['name'] ?? "Unknown Elder";
                     elderPhone = eData['phone'] ?? "No phone";
+                    // Show the human-readable referral code (e.g. ES-ABC123) as the elder ID
+                    elderDisplayId = eData['referralCode'] ?? elderId.substring(0, 8).toUpperCase();
                   }
 
                   return SingleChildScrollView(
@@ -854,11 +1092,6 @@ class GuardianSettingsScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-                              onPressed: () => Navigator.pop(context),
-                            ),
-                            const SizedBox(width: 8),
                             Text('SETTINGS', style: AppTextStyles.heading(24)),
                             const Spacer(),
                             CircleAvatar(
@@ -895,7 +1128,7 @@ class GuardianSettingsScreen extends StatelessWidget {
                           title: 'LINKED ELDER',
                           children: [
                             _SettingsTile(icon: Icons.person_outline_rounded, label: 'Name', value: elderName),
-                            _SettingsTile(icon: Icons.fingerprint_rounded, label: 'ID', value: actualElderId),
+                            _SettingsTile(icon: Icons.fingerprint_rounded, label: 'Elder ID', value: elderDisplayId),
                             _SettingsTile(icon: Icons.phone_android_rounded, label: 'Phone', value: elderPhone),
                           ],
                         ),

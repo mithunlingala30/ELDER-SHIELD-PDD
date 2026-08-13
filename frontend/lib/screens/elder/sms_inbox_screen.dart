@@ -38,6 +38,11 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
   /// Attempts to read local device SMS (on mobile) and sync them to Firestore.
   /// Safely catches any errors if running on Web/Chrome or unsupported platform.
   Future<void> _trySyncDeviceSms() async {
+    final user = AuthService().currentUser;
+    if (user == null) return;
+    final db = FirebaseFirestore.instance;
+    final col = db.collection('users').doc(user.uid).collection('alerts');
+
     try {
       final status = await Permission.sms.request();
       if (status.isGranted) {
@@ -45,12 +50,8 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
           kinds: [SmsQueryKind.inbox],
           count: 100,
         );
-        final user = AuthService().currentUser;
-        if (user != null && messages.isNotEmpty) {
-          final db = FirebaseFirestore.instance;
-          final col = db.collection('users').doc(user.uid).collection('alerts');
+        if (messages.isNotEmpty) {
           final batch = db.batch();
-
           for (final m in messages) {
             final sender = m.sender ?? 'Unknown';
             final body = m.body ?? '';
@@ -79,6 +80,90 @@ class _SmsInboxScreenState extends State<SmsInboxScreen> {
     } catch (_) {
       // Non-fatal if on Web (Chrome) or unsupported device
     }
+
+    try {
+      final snap = await col.get();
+      if (snap.docs.isEmpty) {
+        final now = DateTime.now();
+        final sampleMessages = [
+          {
+            'id': 'sms_${user.uid}_1',
+            'sender': '+91 98765 43210',
+            'body': 'Urgent: Your HDFC bank account is blocked due to suspicious activity. Verify now at http://hdfc-verify-bank.com/login',
+            'riskLevel': 'HIGH',
+            'riskScore': 90,
+            'type': 'SMS',
+            'status': 'UNREAD',
+            'timestamp': now.subtract(const Duration(minutes: 10)),
+          },
+          {
+            'id': 'sms_${user.uid}_2',
+            'sender': 'IM-AMAZON',
+            'body': 'Your Amazon package #IN-88921 is out for delivery today with PIN 4410. Contact courier if required.',
+            'riskLevel': 'SAFE',
+            'riskScore': 10,
+            'type': 'SMS',
+            'status': 'SAFE',
+            'timestamp': now.subtract(const Duration(hours: 1)),
+          },
+          {
+            'id': 'sms_${user.uid}_3',
+            'sender': 'AX-WINNER',
+            'body': 'CONGRATULATIONS! You won Rs 50,000 lottery cash prize! Claim instantly by sharing your UPI PIN at http://win-lottery-50k.in',
+            'riskLevel': 'HIGH',
+            'riskScore': 95,
+            'type': 'SMS',
+            'status': 'UNREAD',
+            'timestamp': now.subtract(const Duration(hours: 3)),
+          },
+          {
+            'id': 'sms_${user.uid}_4',
+            'sender': 'VK-SBIINB',
+            'body': 'Dear customer, your YONO SBI reward points worth Rs 4,999 will expire today. Redeem now: http://sbi-rewards-redeem.tech',
+            'riskLevel': 'HIGH',
+            'riskScore': 85,
+            'type': 'SMS',
+            'status': 'UNREAD',
+            'timestamp': now.subtract(const Duration(hours: 5)),
+          },
+          {
+            'id': 'sms_${user.uid}_5',
+            'sender': '+91 91234 56789',
+            'body': 'Hi dad, are you free this evening? Call me when you get this message.',
+            'riskLevel': 'SAFE',
+            'riskScore': 5,
+            'type': 'SMS',
+            'status': 'SAFE',
+            'timestamp': now.subtract(const Duration(days: 1)),
+          },
+          {
+            'id': 'sms_${user.uid}_6',
+            'sender': 'JIO-OFFER',
+            'body': 'Recharge with Rs 299 pack for 28 days unlimited 5G data & voice calls. Recharge on MyJio app.',
+            'riskLevel': 'SAFE',
+            'riskScore': 15,
+            'type': 'SMS',
+            'status': 'SAFE',
+            'timestamp': now.subtract(const Duration(days: 2)),
+          },
+        ];
+
+        final batch = db.batch();
+        for (final m in sampleMessages) {
+          batch.set(col.doc(m['id'] as String), {
+            'elderId': user.uid,
+            'sender': m['sender'],
+            'body': m['body'],
+            'timestamp': Timestamp.fromDate(m['timestamp'] as DateTime),
+            'riskLevel': m['riskLevel'],
+            'riskScore': m['riskScore'],
+            'type': m['type'],
+            'status': m['status'],
+          }, SetOptions(merge: true));
+        }
+        await batch.commit();
+      }
+    } catch (_) {}
   }
 
   RiskLevel _getRiskLevel(String sender, String body) {

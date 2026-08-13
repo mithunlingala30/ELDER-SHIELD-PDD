@@ -18,7 +18,9 @@ class SafetyScoreScreen extends StatelessWidget {
                 Row(
                   children: [
                     IconButton.filled(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        if (Navigator.canPop(context)) Navigator.pop(context);
+                      },
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
                       style: IconButton.styleFrom(
                         backgroundColor: AppColors.bgGlass,

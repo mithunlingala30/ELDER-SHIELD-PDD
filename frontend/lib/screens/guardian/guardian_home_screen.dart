@@ -72,7 +72,25 @@ class _DashboardTab extends StatelessWidget {
             elderId = data?['monitoredElderId'] ?? "";
           }
 
+          return StreamBuilder<DocumentSnapshot>(
+            stream: elderId.isNotEmpty
+                ? FirebaseFirestore.instance.collection('users').doc(elderId).snapshots()
+                : const Stream.empty(),
+            builder: (context, elderProfileSnap) {
+              String elderReferralCode = '';
+              if (elderProfileSnap.hasData && elderProfileSnap.data!.exists) {
+                final ep = elderProfileSnap.data!.data() as Map<String, dynamic>;
+                elderReferralCode = ep['referralCode'] ?? '';
+              }
+              // Readable ID: referralCode if available, else first 8 chars of UID
+              final elderDisplayId = elderId.isEmpty
+                  ? 'No Elder Linked'
+                  : elderReferralCode.isNotEmpty
+                      ? elderReferralCode
+                      : elderId.substring(0, 8).toUpperCase();
+
           return StreamBuilder<QuerySnapshot>(
+
             stream: elderId.isNotEmpty
                 ? FirebaseFirestore.instance
                     .collection('users')
@@ -226,7 +244,7 @@ class _DashboardTab extends StatelessWidget {
                                       const SizedBox(height: 16),
                                       Text(elderName, style: AppTextStyles.heading(20)),
                                       const SizedBox(height: 4),
-                                      Text(elderId.isNotEmpty ? 'ID: ${elderId.substring(0, 10)}...' : 'No Elder Linked', style: AppTextStyles.mono(12, color: AppColors.textSecondary)),
+                                      Text('ID: $elderDisplayId', style: AppTextStyles.mono(12, color: AppColors.textSecondary)),
                                       const SizedBox(height: 20),
                                       CyberButton(
                                         label: 'MANAGE ELDER LINK →',
@@ -462,9 +480,11 @@ class _DashboardTab extends StatelessWidget {
             },
           );
         },
-      ),
-    );
-  }
+      );
+    },
+  ),
+);
+}
 
   String _formatTimestamp(Timestamp ts) {
     final now = DateTime.now();

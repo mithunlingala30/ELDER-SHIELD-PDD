@@ -33,7 +33,7 @@ class AlertDetailScreen extends StatelessWidget {
         SmsService.calculateRiskScore(sender, body);
     final level = score >= 70
         ? RiskLevel.high
-        : score >= 35
+        : score >= 40
             ? RiskLevel.suspicious
             : RiskLevel.safe;
     final levelStr = level == RiskLevel.high
@@ -298,47 +298,22 @@ class AlertHistoryScreen extends StatefulWidget {
 }
 
 class _AlertHistoryScreenState extends State<AlertHistoryScreen> {
-  String _searchQuery = "";
-
   @override
   Widget build(BuildContext context) {
     final user = AuthService().currentUser;
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        extendBodyBehindAppBar: true,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-          title: Text('MESSAGE HUB', style: AppTextStyles.heading(20)),
-          centerTitle: true,
-          bottom: TabBar(
-            indicatorColor: AppColors.primary,
-            indicatorWeight: 3,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textMuted,
-            labelStyle: AppTextStyles.mono(12, weight: FontWeight.bold),
-            tabs: const [
-              Tab(text: 'ELDER ALERTS'),
-              Tab(text: 'LOCAL INBOX'),
-            ],
-          ),
-        ),
-        body: PremiumBackground(
-          child: SafeArea(
-            child: TabBarView(
-              children: [
-                _ElderAlertsView(userUid: user?.uid),
-                _LocalInboxView(
-                  userUid: user?.uid,
-                  searchQuery: _searchQuery,
-                  onSearch: (v) => setState(() => _searchQuery = v),
-                ),
-              ],
-            ),
-          ),
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        title: Text('MESSAGE HUB', style: AppTextStyles.heading(20)),
+        centerTitle: true,
+      ),
+      body: PremiumBackground(
+        child: SafeArea(
+          child: _ElderAlertsView(userUid: user?.uid),
         ),
       ),
     );
@@ -357,8 +332,9 @@ class _ElderAlertsView extends StatelessWidget {
         String elderId = "";
         String elderName = "Elder";
         if (userSnap.hasData && userSnap.data!.exists) {
-          elderId = userSnap.data!.get('monitoredElderId') ?? "";
-          elderName = userSnap.data!.get('monitoredElderName') ?? "Elder";
+          final data = userSnap.data!.data() as Map<String, dynamic>?;
+          elderId = data?['monitoredElderId'] as String? ?? "";
+          elderName = data?['monitoredElderName'] as String? ?? "Elder";
         }
 
         if (elderId.isEmpty) {
@@ -392,7 +368,7 @@ class _ElderAlertsView extends StatelessWidget {
                     SmsService.calculateRiskScore(sender, body);
                 final level = score >= 70
                     ? RiskLevel.high
-                    : score >= 35
+                    : score >= 40
                         ? RiskLevel.suspicious
                         : RiskLevel.safe;
                 final ts = data['timestamp'] as Timestamp?;
@@ -431,7 +407,7 @@ class _LocalInboxView extends StatelessWidget {
     if (rl == 'SUSPICIOUS') return RiskLevel.suspicious;
     final score = (data['riskScore'] as num?)?.toInt() ?? 0;
     if (score >= 70) return RiskLevel.high;
-    if (score >= 35) return RiskLevel.suspicious;
+    if (score >= 40) return RiskLevel.suspicious;
     return RiskLevel.safe;
   }
 
@@ -449,9 +425,8 @@ class _LocalInboxView extends StatelessWidget {
       builder: (context, guardianSnap) {
         String elderId = '';
         if (guardianSnap.hasData && guardianSnap.data!.exists) {
-          try {
-            elderId = guardianSnap.data!.get('monitoredElderId') ?? '';
-          } catch (_) {}
+          final gData = guardianSnap.data!.data() as Map<String, dynamic>?;
+          elderId = gData?['monitoredElderId'] as String? ?? '';
         }
 
         return Column(
@@ -652,14 +627,11 @@ class ManageEldersScreen extends StatelessWidget {
               bool hasElder = false;
 
               if (snapshot.hasData && snapshot.data!.exists) {
-                try {
-                  elderId = snapshot.data!.get('monitoredElderId');
-                  elderName = snapshot.data!.get('monitoredElderName') ?? "Elder User";
-                  elderPhone = snapshot.data!.get('monitoredElderPhone') ?? "Mobile Not Available";
-                  hasElder = (elderId as String).isNotEmpty;
-                } catch (e) {
-                  hasElder = false;
-                }
+                final data = snapshot.data!.data() as Map<String, dynamic>?;
+                elderId = data?['monitoredElderId'] as String?;
+                elderName = data?['monitoredElderName'] as String? ?? "Elder User";
+                elderPhone = data?['monitoredElderPhone'] as String? ?? "Mobile Not Available";
+                hasElder = elderId != null && elderId.isNotEmpty;
               }
 
               return Padding(
@@ -782,13 +754,20 @@ class WeeklyReportScreen extends StatelessWidget {
               String guardianName = "Guardian";
               if (userSnap.hasData && userSnap.data!.exists) {
                 final uData = userSnap.data!.data() as Map<String, dynamic>?;
-                elderId = uData?['monitoredElderId'] ?? "";
-                elderName = uData?['monitoredElderName'] ?? "Elder";
-                guardianName = uData?['name'] ?? "Guardian";
+                final role = uData?['role'] as String? ?? 'guardian';
+                if (role == 'elder') {
+                  elderId = user?.uid ?? "";
+                  elderName = uData?['name'] ?? "Elder";
+                  guardianName = uData?['guardianName'] ?? uData?['linkedGuardianName'] ?? "Guardian";
+                } else {
+                  elderId = uData?['monitoredElderId'] ?? "";
+                  elderName = uData?['monitoredElderName'] ?? "Elder";
+                  guardianName = uData?['name'] ?? "Guardian";
+                }
               }
 
               if (elderId.isEmpty) {
-                return Center(child: Text('No elder linked for reporting', style: AppTextStyles.body(16, color: AppColors.textMuted)));
+                return Center(child: Text('No data found for reporting', style: AppTextStyles.body(16, color: AppColors.textMuted)));
               }
 
               final sevenDaysAgo = DateTime.now().subtract(const Duration(days: 7));

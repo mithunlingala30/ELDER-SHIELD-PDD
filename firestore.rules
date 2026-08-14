@@ -11,11 +11,11 @@ service cloud.firestore {
       // A user can fully write their own profile
       allow write: if request.auth != null && request.auth.uid == userId;
 
-      // Any authenticated user can update ONLY the guardian-linking fields
-      // on another user's document (happens during guardian registration)
+      // Any authenticated user can update ONLY guardian-linking / unlinking fields
+      // on another user's document (happens during guardian linking / unlinking)
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['guardianId', 'guardianName', 'guardianPhone', 'guardians']);
+           .hasOnly(['guardianId', 'guardianName', 'guardianPhone', 'guardians', 'monitoredElderId', 'monitoredElderName', 'monitoredElderPhone']);
 
       // ── Alerts subcollection (user-scoped messages) ─────────
       match /alerts/{alertId} {
@@ -46,6 +46,11 @@ service cloud.firestore {
         && resource.data.guardianId == request.auth.uid;
       allow create: if request.auth != null
         && request.resource.data.guardianId == request.auth.uid;
+    }
+
+    // ── Guardian Invites collection ───────────────────────────
+    match /guardian_invites/{inviteId} {
+      allow read, write, delete: if request.auth != null;
     }
   }
 }

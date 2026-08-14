@@ -1,18 +1,10 @@
-import firebase_admin
-from firebase_admin import credentials, messaging, firestore
+import datetime
+from firebase_admin import messaging, firestore
 from fastapi import APIRouter
 from pydantic import BaseModel
-from app.config import FIREBASE_CREDENTIALS_PATH
-import datetime
+from app.firebase_app import db
 
 router = APIRouter()
-
-# ── Initialize Firebase (runs once when backend starts) ──────
-if not firebase_admin._apps:
-    cred = credentials.Certificate(FIREBASE_CREDENTIALS_PATH)
-    firebase_admin.initialize_app(cred)
-
-db = firestore.client()
 
 # ── Input models ─────────────────────────────────────────────
 class GuardianInviteRequest(BaseModel):
@@ -24,6 +16,10 @@ class AlertRequest(BaseModel):
     alert_type:   str   # "HIGH_RISK_SMS" | "PHISHING_LINK" | "SOS"
     details:      str   # short description of the threat
     risk_score:   int   # 0-100
+
+class UnlinkGuardianRequest(BaseModel):
+    elder_uid: str
+    guardian_uid: str
 
 # ── Send push notification to guardian ──────────────────────
 async def send_push_notification(guardian_fcm_token: str, title: str, body: str):
@@ -64,6 +60,46 @@ async def invite_guardian(request: GuardianInviteRequest):
         "message": f"Invite sent to {request.guardian_email}. They need to accept it in the app."
     }
 
+# ── API: Unlink a guardian ────────────────────────────────────
+@router.post("/unlink")
+async def unlink_guardian(request: UnlinkGuardianRequest):
+    """
+    Unlinks a guardian from an elder.
+    Clears monitoredElderId on guardian and updates elder's guardians list.
+    """
+    guardian_ref = db.collection("users").doc(request.guardian_uid)
+    guardian_doc = guardian_ref.get()
+
+    if guardian_doc.exists:
+        guardian_data = guardian_doc.to_dict()
+        guardian_email = guardian_data.get("email")
+        guardian_ref.update({
+            "monitoredElderId": firestore.DELETE_FIELD,
+            "monitoredElderName": firestore.DELETE_FIELD,
+            "monitoredElderPhone": firestore.DELETE_FIELD,
+        })
+
+        if guardian_email:
+            invites = db.collection("guardian_invites")\
+                        .where("elder_uid", "==", request.elder_uid)\
+                        .where("guardian_email", "==", guardian_email)\
+                        .stream()
+            for inv in invites:
+                inv.reference.delete()
+
+    elder_ref = db.collection("users").doc(request.elder_uid)
+    elder_doc = elder_ref.get()
+    if elder_doc.exists:
+        elder_data = elder_doc.to_dict()
+        guardians = elder_data.get("guardians", [])
+        updated_guardians = [g for g in guardians if g.get("id") != request.guardian_uid]
+        updates = {"guardians": updated_guardians}
+        if not updated_guardians:
+            updates["guardianName"] = firestore.DELETE_FIELD
+        elder_ref.update(updates)
+
+    return {"success": True, "message": "Guardian unlinked successfully."}
+
 # ── API: Send alert to guardian ───────────────────────────────
 @router.post("/alert")
 async def send_guardian_alert(request: AlertRequest):
@@ -71,7 +107,7 @@ async def send_guardian_alert(request: AlertRequest):
     Called automatically when a HIGH risk SMS or link is detected.
     Looks up the guardian linked to this elder and notifies them.
     """
-    # 1. Find the guardian linked to this elder
+    # 1. Find the guardian linked to this elder (from guardian_invites & users collection)
     invites = db.collection("guardian_invites")\
                 .where("elder_uid", "==", request.elder_uid)\
                 .where("status", "==", "accepted")\
@@ -79,8 +115,17 @@ async def send_guardian_alert(request: AlertRequest):
 
     guardian_emails = [inv.to_dict()["guardian_email"] for inv in invites]
 
+    guardian_users = db.collection("users")\
+                       .where("monitoredElderId", "==", request.elder_uid)\
+                       .stream()
+    for gu in guardian_users:
+        email = gu.to_dict().get("email")
+        if email and email not in guardian_emails:
+            guardian_emails.append(email)
+
     if not guardian_emails:
         return {"success": False, "message": "No guardian linked to this elder"}
+
 
     # 2. Get guardian's FCM token from Firestore
     notified = []

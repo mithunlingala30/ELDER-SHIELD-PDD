@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
@@ -13,7 +14,8 @@ import '../../services/sms_monitor_service.dart';
 import 'sms_inbox_screen.dart';
 import 'sms_detail_screen.dart';
 import 'link_scanner_screen.dart';
-import 'cyber_academy_screen.dart';
+import 'emergency_hub_screen.dart';
+import '../guardian/weekly_report_screen.dart';
 import 'elder_settings_screen.dart';
 import 'elder_notifications_screen.dart';
 
@@ -32,74 +34,174 @@ class _ElderHomeScreenState extends State<ElderHomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Auto-sync all SMS to Firestore as soon as the elder logs in
-    _syncAllSmsToFirestore();
-    
-    // Ensure background SMS monitoring is active for top-bar status alerts
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        final notifProvider = Provider.of<NotificationProvider>(context, listen: false);
-        SmsMonitorService().startMonitoring(notifProvider);
-      }
+      _checkAndInitSmsSync();
     });
   }
 
-  /// Reads up to 100 SMS from device inbox and saves them all to
-  /// users/{uid}/alerts in Firestore so the linked guardian can see them.
-  Future<void> _syncAllSmsToFirestore() async {
-    final user = AuthService().currentUser;
-    if (user == null) return;
+  Future<void> _checkAndInitSmsSync() async {
+    if (!mounted || kIsWeb) return;
+    final notifProvider = Provider.of<NotificationProvider>(context, listen: false);
+    final smsService = SmsMonitorService();
+    final isEnabled = await smsService.isSyncEnabled();
 
-    final status = await Permission.sms.request();
-    if (!status.isGranted) return;
-
-    if (mounted) setState(() => _syncing = true);
-
-    try {
-      final messages = await SmsQuery().querySms(
-        kinds: [SmsQueryKind.inbox],
-        count: 100,
-      );
-
-      // Use a Firestore batch to write all messages efficiently
-      final db = FirebaseFirestore.instance;
-      final col = db.collection('users').doc(user.uid).collection('alerts');
-
-      // Firestore batch max is 500 — process in chunks of 400 to be safe
-      final chunks = <List<SmsMessage>>[];
-      for (int i = 0; i < messages.length; i += 400) {
-        chunks.add(messages.sublist(i, i + 400 > messages.length ? messages.length : i + 400));
+    if (!isEnabled) {
+      // Prompt sync permission whenever the user logs in
+      _showSmsConsentBottomSheet(notifProvider);
+    } else {
+      final smsStatus = await Permission.sms.status;
+      if (!smsStatus.isGranted) {
+        _showSmsConsentBottomSheet(notifProvider);
+      } else {
+        if (mounted) setState(() => _syncing = true);
+        await smsService.startMonitoringAfterLogin(notifProvider);
+        await smsService.syncAllSmsToFirestore();
+        if (mounted) setState(() => _syncing = false);
       }
-
-      for (final chunk in chunks) {
-        final batch = db.batch();
-        for (final m in chunk) {
-          final risk = _getRiskStr(m.body ?? '');
-          final docId = 'sms_${user.uid}_${m.id ?? (m.date?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch)}';
-          batch.set(col.doc(docId), {
-            'elderId': user.uid,
-            'sender': m.sender ?? 'Unknown',
-            'body': m.body ?? '',
-            'timestamp': m.date ?? FieldValue.serverTimestamp(),
-            'riskLevel': risk,
-            'type': 'SMS',
-            'status': risk == 'SAFE' ? 'SAFE' : 'UNREAD',
-          }, SetOptions(merge: true));
-        }
-        await batch.commit();
-      }
-    } catch (_) {
-      // Sync errors are non-fatal — app continues to work normally
-    } finally {
-      if (mounted) setState(() => _syncing = false);
     }
   }
 
-  String _getRiskStr(String body) {
-    final b = body.toLowerCase();
-    if (b.contains('otp') || b.contains('blocked') || b.contains('win') || b.contains('prize')) return 'HIGH';
-    if (b.contains('click') || b.contains('link') || b.contains('http')) return 'SUSPICIOUS';
-    return 'SAFE';
+  void _showSmsConsentBottomSheet(NotificationProvider notifProvider) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+        decoration: BoxDecoration(
+          color: AppColors.bg3,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(color: AppColors.primary.withOpacity(0.35), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withOpacity(0.15),
+              blurRadius: 30,
+              spreadRadius: 5,
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.textMuted.withOpacity(0.5),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Glowing Shield Icon
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.15),
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primary.withOpacity(0.4), width: 1.5),
+              ),
+              child: const Icon(Icons.security_rounded, color: AppColors.primary, size: 40),
+            ),
+            const SizedBox(height: 18),
+
+            Text(
+              'GUARDIAN SMS SHIELD',
+              style: AppTextStyles.orbitron(18, color: AppColors.textWhite, weight: FontWeight.w800),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Allow ElderShield to sync incoming SMS messages so your linked guardian can monitor threat alerts and protect you from cyber fraud.',
+              style: AppTextStyles.body(14, color: AppColors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+
+            // Benefits list
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.bg4,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                children: [
+                  _ConsentFeatureRow(
+                    icon: Icons.search_rounded,
+                    title: 'Real-time Scam Detection',
+                    subtitle: 'Detects OTP theft, phishing links, and fake bank calls.',
+                  ),
+                  const Divider(height: 16, color: AppColors.border),
+                  _ConsentFeatureRow(
+                    icon: Icons.supervisor_account_rounded,
+                    title: 'Live Guardian Alerts',
+                    subtitle: 'Sends threat notifications to your trusted guardians.',
+                  ),
+                  const Divider(height: 16, color: AppColors.border),
+                  _ConsentFeatureRow(
+                    icon: Icons.toggle_on_rounded,
+                    title: 'Full Control',
+                    subtitle: 'You can pause or stop message syncing anytime in Settings.',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Allow button
+            SizedBox(
+              width: double.infinity,
+              child: CyberButton(
+                label: 'ALLOW ACCESS & SYNC',
+                type: CyberButtonType.primary,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (mounted) setState(() => _syncing = true);
+                  final success = await SmsMonitorService().requestAndEnable(notifProvider);
+                  if (mounted) {
+                    setState(() => _syncing = false);
+                    if (success) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('SMS sync enabled! Your messages are now monitored and protected.'),
+                          backgroundColor: AppColors.success,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('SMS permission was not granted. You can enable it in Settings anytime.'),
+                          backgroundColor: AppColors.amber,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Not now button
+            TextButton(
+              onPressed: () {
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: Text(
+                'NOT NOW',
+                style: AppTextStyles.mono(12, color: AppColors.textMuted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -108,7 +210,7 @@ class _ElderHomeScreenState extends State<ElderHomeScreen> {
       _HomeTab(syncing: _syncing),
       const SmsInboxScreen(),
       const LinkScannerScreen(),
-      const CyberAcademyScreen(),
+      const WeeklyReportScreen(),
       const ElderSettingsScreen(),
     ];
     final isDesktop = isWebDesktop(context);
@@ -240,7 +342,7 @@ class _HomeTab extends StatelessWidget {
                                   onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SmsInboxScreen())),
                                 ),
                                 const SizedBox(height: 16),
-                                const _RecentSmsList(),
+                                _RecentSmsList(syncing: syncing),
                               ],
                             ),
                           ),
@@ -304,7 +406,7 @@ class _HomeTab extends StatelessWidget {
                                         ),
                                 ),
                                 const SizedBox(height: 24),
-                                // Cyber Academy Widget
+                                // Emergency Fraud Helpline Widget
                                 GlassCard(
                                   padding: const EdgeInsets.all(20),
                                   child: Column(
@@ -312,15 +414,15 @@ class _HomeTab extends StatelessWidget {
                                     children: [
                                       Row(
                                         children: [
-                                          const Icon(Icons.school_rounded, color: AppColors.secondary, size: 20),
+                                          const Icon(Icons.phone_in_talk_rounded, color: AppColors.error, size: 20),
                                           const SizedBox(width: 8),
-                                          Text('CYBER ACADEMY TIPS', style: AppTextStyles.mono(11, color: AppColors.secondary, weight: FontWeight.bold)),
+                                          Text('EMERGENCY FRAUD HELPLINE', style: AppTextStyles.mono(11, color: AppColors.error, weight: FontWeight.bold)),
                                         ],
                                       ),
                                       const SizedBox(height: 12),
-                                      Text('Never share OTPs over phone calls', style: AppTextStyles.heading(14)),
+                                      Text('National Cyber Crime Helpline: 1930', style: AppTextStyles.heading(14)),
                                       const SizedBox(height: 4),
-                                      Text('Banks will never call asking for transaction PINs or passwords.', style: AppTextStyles.body(12, color: AppColors.textSecondary)),
+                                      Text('Call 1930 within the 2-hour Golden Hour to freeze unauthorized bank transfers.', style: AppTextStyles.body(12, color: AppColors.textSecondary)),
                                     ],
                                   ),
                                 ),
@@ -526,7 +628,7 @@ class _HomeTab extends StatelessWidget {
                           onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SmsInboxScreen())),
                         ),
                         const SizedBox(height: 16),
-                        const _RecentSmsList(),
+                        _RecentSmsList(syncing: syncing),
                         const SizedBox(height: 40),
                       ],
                     ),
@@ -547,7 +649,8 @@ class _HomeTab extends StatelessWidget {
 
 /// Shows the 3 most recent messages directly from device SMS inbox, with Firestore fallback
 class _RecentSmsList extends StatefulWidget {
-  const _RecentSmsList();
+  final bool syncing;
+  const _RecentSmsList({super.key, this.syncing = false});
 
   @override
   State<_RecentSmsList> createState() => _RecentSmsListState();
@@ -564,11 +667,26 @@ class _RecentSmsListState extends State<_RecentSmsList> {
     _loadTopSms();
   }
 
+  @override
+  void didUpdateWidget(covariant _RecentSmsList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.syncing && !widget.syncing) {
+      _loadTopSms();
+    }
+  }
+
   Future<void> _loadTopSms() async {
     try {
-      final status = await Permission.sms.request();
+      final isEnabled = await SmsMonitorService().isSyncEnabled();
+      if (!isEnabled) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
+
+      final status = await Permission.sms.status;
       if (status.isGranted) {
-        final msgs = await _query.querySms(kinds: [SmsQueryKind.inbox], count: 3);
+        // Load last 10 and show top 3 after risk sorting — always reads from device directly
+        final msgs = await _query.querySms(kinds: [SmsQueryKind.inbox], count: 10);
         if (mounted) {
           setState(() {
             _messages = msgs;
@@ -590,24 +708,32 @@ class _RecentSmsListState extends State<_RecentSmsList> {
     return RiskLevel.safe;
   }
 
+  String _senderOf(SmsMessage m) =>
+      (m.address != null && m.address!.isNotEmpty)
+          ? m.address!
+          : (m.sender != null && m.sender!.isNotEmpty ? m.sender! : 'Unknown');
+
   @override
   Widget build(BuildContext context) {
+    // Device SMS is always the primary source — instant, no network, no sync required.
     if (_loading) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
 
     if (_messages.isNotEmpty) {
+      // Show the 3 most recent messages from device inbox directly
+      final top3 = _messages.take(3).toList();
       return ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: _messages.length,
+        itemCount: top3.length,
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (_, i) {
-          final m = _messages[i];
-          final sender = m.sender ?? 'Unknown';
+          final m = top3[i];
+          final sender = _senderOf(m);
           final body = m.body ?? '';
           final score = SmsService.calculateRiskScore(sender, body);
           final risk = score >= 70
               ? RiskLevel.high
-              : score >= 35
+              : score >= 40
                   ? RiskLevel.suspicious
                   : RiskLevel.safe;
 
@@ -617,15 +743,17 @@ class _RecentSmsListState extends State<_RecentSmsList> {
             riskScore: score,
             riskLevel: risk,
             onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: m))),
+                context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: m, riskScore: score))),
           );
         },
       );
     }
 
-    // Fallback to Firestore if device SMS is empty or permission not granted
+    // Fallback: permission denied or device SMS unavailable — use Firestore stream
     final user = AuthService().currentUser;
-    if (user == null) return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+    if (user == null) {
+      return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
+    }
 
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
@@ -642,12 +770,12 @@ class _RecentSmsListState extends State<_RecentSmsList> {
         if (!snap.hasData || snap.data!.docs.isEmpty) {
           return Center(child: Text('No recent messages', style: AppTextStyles.body(14, color: AppColors.textMuted)));
         }
-        // Filter out non-SMS alerts (SOS, Link Scanner, System alerts)
         final smsDocs = snap.data!.docs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           final type = data['type'] as String? ?? '';
           final sender = data['sender'] as String? ?? '';
-          return type != 'SOS' && type != 'LINK' && type != 'SYSTEM' && sender != 'EMERGENCY SYSTEM' && sender != 'URL Scanner';
+          return type != 'SOS' && type != 'LINK' && type != 'SYSTEM'
+              && sender != 'EMERGENCY SYSTEM' && sender != 'URL Scanner';
         }).take(3).toList();
 
         if (smsDocs.isEmpty) {
@@ -663,10 +791,11 @@ class _RecentSmsListState extends State<_RecentSmsList> {
             final data = smsDocs[i].data() as Map<String, dynamic>;
             final sender = data['sender'] as String? ?? 'Unknown';
             final body = data['body'] as String? ?? '';
-            final score = (data['riskScore'] as num?)?.toInt() ?? SmsService.calculateRiskScore(sender, body);
+            final score = (data['riskScore'] as num?)?.toInt()
+                ?? SmsService.calculateRiskScore(sender, body);
             final risk = score >= 70
                 ? RiskLevel.high
-                : score >= 35
+                : score >= 40
                     ? RiskLevel.suspicious
                     : RiskLevel.safe;
 
@@ -682,7 +811,7 @@ class _RecentSmsListState extends State<_RecentSmsList> {
               riskScore: score,
               riskLevel: risk,
               onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: smsMsg))),
+                  context, MaterialPageRoute(builder: (_) => SmsDetailScreen(message: smsMsg, riskScore: score))),
             );
           },
         );
@@ -690,3 +819,44 @@ class _RecentSmsListState extends State<_RecentSmsList> {
     );
   }
 }
+
+class _ConsentFeatureRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _ConsentFeatureRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 18),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTextStyles.body(13, weight: FontWeight.bold)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: AppTextStyles.mono(11, color: AppColors.textSecondary)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+

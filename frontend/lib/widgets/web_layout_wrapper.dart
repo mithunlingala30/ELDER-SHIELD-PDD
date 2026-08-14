@@ -41,7 +41,7 @@ class WebLayoutWrapper extends StatelessWidget {
             const _NavItemData(icon: Icons.shield_rounded, label: 'VAULT GUARD'),
             const _NavItemData(icon: Icons.sms_rounded, label: 'SMS INBOX'),
             const _NavItemData(icon: Icons.link_rounded, label: 'LINK SCANNER'),
-            const _NavItemData(icon: Icons.menu_book_rounded, label: 'CYBER ACADEMY'),
+            const _NavItemData(icon: Icons.bar_chart_rounded, label: 'REPORTS'),
             const _NavItemData(icon: Icons.settings_rounded, label: 'SETTINGS'),
           ]
         : [

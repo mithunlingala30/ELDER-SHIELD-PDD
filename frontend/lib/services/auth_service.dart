@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:math';
+import 'sms_monitor_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -235,6 +236,9 @@ class AuthService {
   // Sign out
   Future<void> signOut() async {
     try {
+      await SmsMonitorService().onUserLogout();
+    } catch (_) {}
+    try {
       await _googleSignIn.signOut();
     } catch (_) {}
     await _auth.signOut();
@@ -287,4 +291,76 @@ class AuthService {
       'guardianName': gName,
     });
   }
+
+  // Unlink a guardian from an elder
+  Future<void> unlinkGuardian({
+    required String elderUid,
+    required String guardianUid,
+  }) async {
+    // 1. Clear monitored elder references on the guardian document
+    final guardianDocRef = _db.collection('users').doc(guardianUid);
+    final guardianDoc = await guardianDocRef.get();
+
+    String? gPhone;
+    String? gEmail;
+    String? gName;
+
+    if (guardianDoc.exists) {
+      final gData = guardianDoc.data() as Map<String, dynamic>?;
+      gPhone = gData?['phone'] as String?;
+      gEmail = gData?['email'] as String?;
+      gName = gData?['name'] as String?;
+
+      try {
+        await guardianDocRef.update({
+          'monitoredElderId': FieldValue.delete(),
+          'monitoredElderName': FieldValue.delete(),
+          'monitoredElderPhone': FieldValue.delete(),
+        });
+      } catch (e) {
+        debugPrint('Warning: Could not update guardian document ($e)');
+      }
+    }
+
+    // 2. Remove guardian from elder document's guardians array
+    final elderDocRef = _db.collection('users').doc(elderUid);
+    final elderDoc = await elderDocRef.get();
+    if (elderDoc.exists) {
+      final data = elderDoc.data() as Map<String, dynamic>?;
+      final rawList = data?['guardians'] as List? ?? [];
+      final guardiansList = rawList
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+
+      guardiansList.removeWhere((item) {
+        final idMatch = item['id'] != null && item['id'] == guardianUid;
+        final phoneMatch = gPhone != null && gPhone.isNotEmpty && item['phone'] == gPhone;
+        final nameMatch = gName != null && gName.isNotEmpty && item['name'] == gName;
+        return idMatch || phoneMatch || nameMatch;
+      });
+
+      final updates = <String, dynamic>{
+        'guardians': guardiansList,
+      };
+      if (guardiansList.isEmpty) {
+        updates['guardianName'] = FieldValue.delete();
+      }
+      await elderDocRef.update(updates);
+
+      // 3. Clean up backend invite records if guardian_invites collection exists
+      if (gEmail != null && gEmail.isNotEmpty) {
+        try {
+          final invites = await _db
+              .collection('guardian_invites')
+              .where('elder_uid', isEqualTo: elderUid)
+              .where('guardian_email', isEqualTo: gEmail)
+              .get();
+          for (final inv in invites.docs) {
+            await inv.reference.delete();
+          }
+        } catch (_) {}
+      }
+    }
+  }
 }
+

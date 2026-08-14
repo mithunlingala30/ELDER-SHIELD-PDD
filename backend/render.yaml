@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: eldershield-api
+    env: python
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python train_sms_model.py && python train_url_model.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FIREBASE_DATABASE_URL
+        value: https://elder-f9289-default-rtdb.asia-southeast1.firebasedatabase.app
+      # Optional: set FIREBASE_CREDENTIALS_JSON or upload Secret File in Render dashboard

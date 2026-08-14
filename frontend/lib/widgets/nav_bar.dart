@@ -17,7 +17,7 @@ class ElderNavBar extends StatelessWidget {
         _NavItem(icon: Icons.shield_rounded, label: 'Guard'),
         _NavItem(icon: Icons.sms_rounded, label: 'Inbox'),
         _NavItem(icon: Icons.link_rounded, label: 'Links'),
-        _NavItem(icon: Icons.menu_book_rounded, label: 'Edu'),
+        _NavItem(icon: Icons.bar_chart_rounded, label: 'Reports'),
         _NavItem(icon: Icons.settings_rounded, label: 'Settings'),
       ],
     );

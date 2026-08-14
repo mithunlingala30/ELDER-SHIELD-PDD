@@ -1,16 +1,9 @@
-import firebase_admin
-from firebase_admin import auth, firestore, credentials
+from firebase_admin import auth, firestore
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from app.config import FIREBASE_CREDENTIALS_PATH
+from app.firebase_app import db
 
 router = APIRouter()
-
-if not firebase_admin._apps:
-    cred = credentials.Certificate(FIREBASE_CREDENTIALS_PATH)
-    firebase_admin.initialize_app(cred)
-
-db = firestore.client()
 
 class RegisterRequest(BaseModel):
     firebase_token: str   # token from Flutter after Firebase login

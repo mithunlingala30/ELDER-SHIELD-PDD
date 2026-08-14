@@ -199,7 +199,7 @@ class _DashboardTab extends StatelessWidget {
                                       final sender = data['sender'] as String? ?? 'Unknown';
                                       final body = data['body'] as String? ?? '';
                                       final score = (data['riskScore'] as num?)?.toInt() ?? SmsService.calculateRiskScore(sender, body);
-                                      final level = score >= 70 ? RiskLevel.high : (score >= 35 ? RiskLevel.suspicious : RiskLevel.safe);
+                                      final level = score >= 70 ? RiskLevel.high : (score >= 40 ? RiskLevel.suspicious : RiskLevel.safe);
                                       final timeStr = data['timestamp'] != null ? _formatTimestamp(data['timestamp'] as Timestamp) : 'Just now';
 
                                       return AlertCard(
@@ -209,7 +209,8 @@ class _DashboardTab extends StatelessWidget {
                                         level: level,
                                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlertDetailScreen(alertData: data))),
                                         onCall: () async {
-                                          final phone = userSnapshot.data?.get('monitoredElderPhone') as String? ?? '';
+                                          final uData = userSnapshot.data?.data() as Map<String, dynamic>?;
+                                          final phone = uData?['monitoredElderPhone'] as String? ?? '';
                                           if (phone.isNotEmpty) {
                                             final uri = Uri(scheme: 'tel', path: phone);
                                             if (await canLaunchUrl(uri)) await launchUrl(uri);
@@ -397,24 +398,30 @@ class _DashboardTab extends StatelessWidget {
                     
                     if (elderId.isEmpty)
                       SliverFillRemaining(
-                        child: Center(
-                          child: GlassCard(
-                            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 60),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.link_off_rounded, color: AppColors.textMuted, size: 64),
-                                const SizedBox(height: 24),
-                                Text('NO ELDER LINKED', style: AppTextStyles.heading(20)),
-                                const SizedBox(height: 12),
-                                Text('Link to start monitoring safety', textAlign: TextAlign.center, style: AppTextStyles.body(16, color: AppColors.textSecondary)),
-                                const SizedBox(height: 32),
-                                CyberButton(
-                                  label: 'LINK NOW',
-                                  type: CyberButtonType.primary,
-                                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManageEldersScreen())),
+                        hasScrollBody: false,
+                        child: SingleChildScrollView(
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: GlassCard(
+                                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 48),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.link_off_rounded, color: AppColors.textMuted, size: 64),
+                                    const SizedBox(height: 24),
+                                    Text('NO ELDER LINKED', style: AppTextStyles.heading(20)),
+                                    const SizedBox(height: 12),
+                                    Text('Link to start monitoring safety', textAlign: TextAlign.center, style: AppTextStyles.body(16, color: AppColors.textSecondary)),
+                                    const SizedBox(height: 28),
+                                    CyberButton(
+                                      label: 'LINK NOW',
+                                      type: CyberButtonType.primary,
+                                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManageEldersScreen())),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -439,7 +446,7 @@ class _DashboardTab extends StatelessWidget {
                                   SmsService.calculateRiskScore(sender, body);
                               final level = score >= 70
                                   ? RiskLevel.high
-                                  : score >= 35
+                                  : score >= 40
                                       ? RiskLevel.suspicious
                                       : RiskLevel.safe;
                               final timeStr = data['timestamp'] != null
@@ -460,7 +467,8 @@ class _DashboardTab extends StatelessWidget {
                                       MaterialPageRoute(
                                           builder: (_) => AlertDetailScreen(alertData: data))),
                                   onCall: () async {
-                                    final phone = userSnapshot.data?.get('monitoredElderPhone') as String? ?? '';
+                                    final uData = userSnapshot.data?.data() as Map<String, dynamic>?;
+                                    final phone = uData?['monitoredElderPhone'] as String? ?? '';
                                     if (phone.isNotEmpty) {
                                       final uri = Uri(scheme: 'tel', path: phone);
                                       if (await canLaunchUrl(uri)) await launchUrl(uri);

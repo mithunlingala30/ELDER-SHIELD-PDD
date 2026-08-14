@@ -6,7 +6,14 @@ import '../../services/sms_service.dart';
 
 class SmsDetailScreen extends StatelessWidget {
   final SmsMessage message;
-  const SmsDetailScreen({super.key, required this.message});
+  final int? riskScore;
+  const SmsDetailScreen({super.key, required this.message, this.riskScore});
+
+  String _senderOf(SmsMessage m) {
+    if (m.address != null && m.address!.isNotEmpty) return m.address!;
+    if (m.sender != null && m.sender!.isNotEmpty) return m.sender!;
+    return 'Unknown Sender';
+  }
 
   int _getScore(String sender, String body) {
     return SmsService.calculateRiskScore(sender, body);
@@ -14,7 +21,7 @@ class SmsDetailScreen extends StatelessWidget {
 
   RiskLevel _getRisk(int score) {
     if (score >= 70) return RiskLevel.high;
-    if (score >= 35) return RiskLevel.suspicious;
+    if (score >= 40) return RiskLevel.suspicious;
     return RiskLevel.safe;
   }
 
@@ -22,18 +29,19 @@ class SmsDetailScreen extends StatelessWidget {
     final b = body.toLowerCase();
     List<String> flags = [];
     if (b.contains('otp')) flags.add('⚠ OTP THEFT ATTEMPT');
-    if (b.contains('blocked') || b.contains('account')) flags.add('⚠ BANK IMPERSONATION');
-    if (b.contains('immediately') || b.contains('now') || b.contains('urgent')) flags.add('⚠ URGENCY PRESSURE');
-    if (b.contains('http') || b.contains('click') || b.contains('link')) flags.add('⚠ SUSPICIOUS LINK');
+    if (b.contains('blocked') || b.contains('account') || b.contains('kyc')) flags.add('⚠ BANK IMPERSONATION');
+    if (b.contains('immediately') || b.contains('now') || b.contains('urgent') || b.contains('today') || b.contains('hours') || b.contains('hrs')) flags.add('⚠ URGENCY PRESSURE');
+    if (b.contains('http') || b.contains('click') || b.contains('link') || b.contains('.in') || b.contains('.com') || b.contains('www.')) flags.add('⚠ SUSPICIOUS LINK');
+    if (b.contains('won') || b.contains('prize') || b.contains('winner') || b.contains('congratulations') || b.contains('reward')) flags.add('⚠ REWARD / PRIZE');
     if (flags.isEmpty) flags.add('✅ NO IMMEDIATE THREATS');
     return flags;
   }
 
   @override
   Widget build(BuildContext context) {
-    final sender = message.sender ?? 'Unknown';
+    final sender = _senderOf(message);
     final body = message.body ?? '';
-    final score = _getScore(sender, body);
+    final score = riskScore ?? _getScore(sender, body);
     final risk = _getRisk(score);
     final flags = _getFlags(body);
     Color statusColor = risk == RiskLevel.high ? AppColors.red : risk == RiskLevel.suspicious ? AppColors.amber : AppColors.green;
@@ -67,7 +75,7 @@ class SmsDetailScreen extends StatelessWidget {
                   Text(risk == RiskLevel.high ? 'THREAT DETECTED' : risk == RiskLevel.suspicious ? 'SUSPICIOUS ACTIVITY' : 'SYSTEM SECURE', 
                     style: AppTextStyles.orbitron(12, color: statusColor)),
                   const SizedBox(height: 6),
-                  Text(message.sender ?? 'Unknown Sender', style: AppTextStyles.mono(20, color: AppColors.textWhite)),
+                  Text(sender, style: AppTextStyles.mono(20, color: AppColors.textWhite)),
                   Text('${message.date != null ? message.date.toString().substring(0, 16) : "Today"}', style: AppTextStyles.mono(11, color: AppColors.textMuted)),
                 ]),
               ),
@@ -120,123 +128,6 @@ class SmsDetailScreen extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 24),
-
-              CyberButton(
-                label: risk == RiskLevel.safe ? 'MESSAGE IS SAFE' : 'GUARDIAN IS NOTIFIED', 
-                type: risk == RiskLevel.safe ? CyberButtonType.success : CyberButtonType.danger,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(risk == RiskLevel.safe ? 'Status updated: Safe' : 'Guardian has been alerted!'),
-                      backgroundColor: statusColor,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                  Navigator.pop(context);
-                },
-              ),
-              const SizedBox(height: 10),
-              CyberButton(
-                label: 'MARK AS RESOLVED', 
-                type: CyberButtonType.ghost,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Threat marked as resolved'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                  Navigator.pop(context);
-                },
-              ),
-              const SizedBox(height: 10),
-              CyberButton(
-                label: 'BLOCK SENDER',
-                icon: Icons.block,
-                type: CyberButtonType.danger,
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (ctx) => Dialog(
-                      backgroundColor: AppColors.bg3,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        side: BorderSide(color: AppColors.error.withOpacity(0.5), width: 1.5),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                color: AppColors.error.withOpacity(0.15),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.error.withOpacity(0.4), width: 1.5),
-                              ),
-                              child: const Icon(Icons.block_rounded, color: AppColors.error, size: 44),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                              'SENDER BLOCKED',
-                              style: AppTextStyles.orbitron(18, color: AppColors.error, weight: FontWeight.w800),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Sender "$sender" has been successfully blocked.\nAll future transmissions from this number will be intercepted.',
-                              style: AppTextStyles.body(13, color: AppColors.textSecondary),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              width: double.infinity,
-                              child: CyberButton(
-                                label: 'OK',
-                                type: CyberButtonType.danger,
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  Navigator.pop(context);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: GestureDetector(
-                  onTap: () async {
-                    final confirm = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        backgroundColor: AppColors.bg4,
-                        title: Text('DELETE MESSAGE?', style: AppTextStyles.orbitron(16, color: AppColors.red)),
-                        content: Text('Are you sure you want to delete this message? This action cannot be undone.', style: AppTextStyles.body(14)),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: AppTextStyles.mono(12, color: AppColors.textSecondary))),
-                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('DELETE', style: AppTextStyles.mono(12, color: AppColors.red))),
-                        ],
-                      ),
-                    );
-                    if (confirm == true) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Message deleted successfully'), behavior: SnackBarBehavior.floating),
-                        );
-                        Navigator.pop(context);
-                      }
-                    }
-                  },
-                  child: Text('Delete Message', style: AppTextStyles.body(13, color: AppColors.red.withOpacity(0.8))),
-                ),
-              ),
-              const SizedBox(height: 20),
             ],
           ),
         ),

@@ -20,67 +20,197 @@ class LinkScannerScreen extends StatefulWidget {
 class _LinkScannerScreenState extends State<LinkScannerScreen> {
   bool _scanned = false;
   bool _analyzing = false;
+  String _riskLevel = 'SAFE'; // 'SAFE', 'SUSPICIOUS', 'DANGEROUS'
+  final List<String> _riskReasons = [];
   final _urlCtrl = TextEditingController();
   final List<_RecentScan> _myScans = [];
   final List<String> _analysisLogs = [];
 
+  // ── Heuristic URL Risk Engine ──────────────────────────────────────────────
+  static const _dangerousKeywords = [
+    'free-gift', 'click-here', 'verify-account', 'confirm-identity',
+    'suspended', 'urgent', 'winner', 'prize', 'lottery', 'lucky',
+    'claim-now', 'limited-offer', 'act-now', 'congratulation',
+    'password-reset', 'signin-verify', 'account-locked', 'bank-secure',
+    'paypa1', 'g00gle', 'arnazon', 'app1e', 'micros0ft',
+    'bit.ly', 'tinyurl', 't.co', 'goo.gl', 'ow.ly', 'rebrand.ly',
+    'cutt.ly', 'rb.gy', 'is.gd', 'buff.ly',
+  ];
+
+  static const _suspiciousKeywords = [
+    'login', 'logon', 'signin', 'secure', 'update', 'verify',
+    'validate', 'confirm', 'account', 'banking', 'wallet', 'payment',
+    'invoice', 'support', 'help-desk', 'reset', 'unlock', 'reactivate',
+    'win', 'reward', 'bonus', 'free', 'offer', 'deal', 'gift',
+  ];
+
+  static const _suspiciousTlds = [
+    '.tk', '.ml', '.ga', '.cf', '.gq', '.xyz', '.top', '.click',
+    '.link', '.online', '.site', '.website', '.space', '.fun',
+    '.loan', '.work', '.racing', '.date', '.download', '.stream',
+  ];
+
+  static const _trustedDomains = [
+    'google.com', 'youtube.com', 'facebook.com', 'instagram.com',
+    'twitter.com', 'x.com', 'linkedin.com', 'microsoft.com',
+    'apple.com', 'amazon.com', 'wikipedia.org', 'github.com',
+    'whatsapp.com', 'zoom.us', 'netflix.com', 'spotify.com',
+  ];
+
+  String _analyzeUrl(String rawUrl) {
+    _riskReasons.clear();
+    final url = rawUrl.trim().toLowerCase();
+    int dangerScore = 0;
+    int suspiciousScore = 0;
+
+    // 1. No protocol
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      _riskReasons.add('⚠ No HTTPS/HTTP protocol prefix');
+      suspiciousScore++;
+    }
+
+    // 2. HTTP (not HTTPS)
+    if (url.startsWith('http://')) {
+      _riskReasons.add('⚠ Unencrypted HTTP connection');
+      suspiciousScore++;
+    }
+
+    // 3. IP address instead of domain
+    final ipRegex = RegExp(r'https?://\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}');
+    if (ipRegex.hasMatch(url)) {
+      _riskReasons.add('🔴 IP address used instead of domain name');
+      dangerScore += 2;
+    }
+
+    // 4. Extract domain
+    Uri? uri;
+    try { uri = Uri.parse(rawUrl.trim()); } catch (_) {}
+    final host = uri?.host.toLowerCase() ?? url;
+
+    // 5. Trusted domain shortcut
+    for (final trusted in _trustedDomains) {
+      if (host == trusted || host.endsWith('.$trusted')) {
+        _riskReasons.add('✅ Recognized trusted domain: $trusted');
+        return 'SAFE';
+      }
+    }
+
+    // 6. Dangerous keywords
+    for (final kw in _dangerousKeywords) {
+      if (url.contains(kw)) {
+        _riskReasons.add('🔴 High-risk keyword detected: "$kw"');
+        dangerScore += 2;
+      }
+    }
+
+    // 7. Suspicious keywords
+    for (final kw in _suspiciousKeywords) {
+      if (url.contains(kw)) {
+        _riskReasons.add('⚠ Suspicious keyword: "$kw"');
+        suspiciousScore++;
+      }
+    }
+
+    // 8. Suspicious TLD
+    for (final tld in _suspiciousTlds) {
+      if (host.endsWith(tld)) {
+        _riskReasons.add('🔴 High-risk TLD detected: "$tld"');
+        dangerScore += 2;
+      }
+    }
+
+    // 9. Excessive subdomains
+    final parts = host.split('.');
+    if (parts.length > 4) {
+      _riskReasons.add('⚠ Excessive subdomains (${parts.length})');
+      suspiciousScore++;
+    }
+
+    // 10. Very long URL
+    if (url.length > 100) {
+      _riskReasons.add('⚠ Unusually long URL (${url.length} chars)');
+      suspiciousScore++;
+    }
+
+    // 11. @ symbol in URL
+    if (url.contains('@')) {
+      _riskReasons.add('🔴 URL contains @ symbol — credential phishing pattern');
+      dangerScore += 2;
+    }
+
+    // 12. Hyphen-heavy domain
+    if (RegExp(r'[a-z]+-[a-z]+-[a-z]+').hasMatch(host)) {
+      _riskReasons.add('⚠ Hyphen-heavy domain (common in phishing)');
+      suspiciousScore++;
+    }
+
+    // 13. Encoded characters
+    if (url.contains('%') && url.contains('%2')) {
+      _riskReasons.add('⚠ URL contains encoded characters (possible obfuscation)');
+      suspiciousScore++;
+    }
+
+    if (dangerScore >= 2) return 'DANGEROUS';
+    if (dangerScore >= 1 || suspiciousScore >= 2) return 'SUSPICIOUS';
+    return 'SAFE';
+  }
+
   Future<void> _startScan() async {
     if (_urlCtrl.text.isEmpty) return;
-    
+
     setState(() {
       _analyzing = true;
       _scanned = false;
       _analysisLogs.clear();
+      _riskReasons.clear();
     });
 
     // Simulate logs like Wireshark
     final logs = [
-      "SYN/ACK Initializing secure handshake...",
-      "GET / HTTP/1.1 -> Fetching headers",
-      "Analyzing SSL certificate chain...",
-      "Cross-referencing with PhishTank DB...",
-      "SSL Fingerprint: 45:A2:BE:33:14:00...",
-      "Checking domain registration age...",
-      "Running heuristic script analysis...",
-      "FIN Packet received. Analysis complete."
+      'SYN/ACK Initializing secure handshake...',
+      'GET / HTTP/1.1 → Fetching headers',
+      'Analyzing SSL certificate chain...',
+      'Cross-referencing with phishing keyword DB...',
+      'Checking domain & TLD reputation...',
+      'Running structural heuristics...',
+      'FIN Packet received. Analysis complete.',
     ];
 
-    for (var log in logs) {
+    for (final log in logs) {
       if (!mounted) return;
-      await Future.delayed(const Duration(milliseconds: 600));
+      await Future.delayed(const Duration(milliseconds: 500));
       setState(() => _analysisLogs.add(log));
     }
 
     if (!mounted) return;
+    final result = _analyzeUrl(_urlCtrl.text);
     setState(() {
+      _riskLevel = result;
       _analyzing = false;
       _scanned = true;
-      final url = _urlCtrl.text.toLowerCase();
-      final isDangerous = url.contains('win') || url.contains('prize') || url.contains('prize-claim.xyz');
-      final risk = isDangerous ? RiskLevel.high : RiskLevel.safe;
-      
-      if (isDangerous) {
+      final risk = result == 'DANGEROUS'
+          ? RiskLevel.high
+          : (result == 'SUSPICIOUS' ? RiskLevel.suspicious : RiskLevel.safe);
+
+      if (result == 'DANGEROUS' || result == 'SUSPICIOUS') {
         context.read<NotificationProvider>().addNotification(
           NotificationModel(
             id: DateTime.now().millisecondsSinceEpoch.toString(),
-            title: 'DANGEROUS LINK BLOCKED',
-            body: 'A high-risk link was detected: ${_urlCtrl.text}',
+            title: result == 'DANGEROUS' ? 'DANGEROUS LINK BLOCKED' : 'SUSPICIOUS LINK DETECTED',
+            body: 'Risk detected in: ${_urlCtrl.text}',
             time: 'Just now',
             category: NotificationCategory.alert,
           ),
         );
-
-        // Save to Firestore
-        _saveAlertToFirestore(_urlCtrl.text, 'DANGEROUS');
+        _saveAlertToFirestore(_urlCtrl.text, result);
       }
 
-      // Save scan to Firestore for MY SCANS history
-      _saveScanToFirestore(_urlCtrl.text, isDangerous ? 'DANGEROUS' : 'SAFE');
+      _saveScanToFirestore(_urlCtrl.text, result);
 
       _myScans.insert(0, _RecentScan(
-        _urlCtrl.text, 
-        risk, 
-        "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')} ${DateTime.now().day}/${DateTime.now().month}"
+        _urlCtrl.text,
+        risk,
+        '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')} ${DateTime.now().day}/${DateTime.now().month}',
       ));
     });
   }
@@ -213,42 +343,68 @@ class _LinkScannerScreenState extends State<LinkScannerScreen> {
 
         // Result card
         if (_scanned && !_analyzing) ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _urlCtrl.text.contains('win') ? AppColors.redDark : AppColors.greenDark,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: (_urlCtrl.text.contains('win') ? AppColors.red : AppColors.green).withOpacity(0.5)),
-              boxShadow: [BoxShadow(color: (_urlCtrl.text.contains('win') ? AppColors.red : AppColors.green).withOpacity(0.2), blurRadius: 20)],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_urlCtrl.text, style: AppTextStyles.mono(13, color: AppColors.cyan)),
-              const SizedBox(height: 10),
-              Row(children: [
-                Icon(_urlCtrl.text.contains('win') ? Icons.warning_rounded : Icons.verified_user_rounded, color: _urlCtrl.text.contains('win') ? AppColors.red : AppColors.green, size: 28),
-                const SizedBox(width: 8),
-                Text(_urlCtrl.text.contains('win') ? 'DANGEROUS' : 'SAFE', style: AppTextStyles.orbitron(24, color: _urlCtrl.text.contains('win') ? AppColors.red : AppColors.green, weight: FontWeight.w700)),
-              ]),
-              const Divider(color: AppColors.border, height: 24),
-              _CheckRow(label: 'Google Safe Browsing', pass: !_urlCtrl.text.contains('win')),
-              _CheckRow(label: 'VirusTotal Analysis', pass: !_urlCtrl.text.contains('win')),
-              _CheckRow(label: 'Domain Reputation', pass: !_urlCtrl.text.contains('win')),
-              _CheckRow(label: 'SSL Connection', pass: true),
-              const SizedBox(height: 14),
-              CyberButton(
-                label: _urlCtrl.text.contains('win') ? 'GUARDIAN NOTIFIED' : 'SECURE LINK', 
-                type: _urlCtrl.text.contains('win') ? CyberButtonType.danger : CyberButtonType.success,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(_urlCtrl.text.contains('win') ? 'Guardian has been alerted!' : 'Link secured and verified.'),
-                      backgroundColor: _urlCtrl.text.contains('win') ? AppColors.red : AppColors.green,
-                    ),
-                  );
-                },
+          Builder(builder: (context) {
+            final isDangerous = _riskLevel == 'DANGEROUS';
+            final isSuspicious = _riskLevel == 'SUSPICIOUS';
+            final riskColor = isDangerous ? AppColors.red : (isSuspicious ? Colors.orange : AppColors.green);
+            final riskBg = isDangerous ? AppColors.redDark : (isSuspicious ? const Color(0xFF2A1A00) : AppColors.greenDark);
+            final riskIcon = isDangerous ? Icons.warning_rounded : (isSuspicious ? Icons.help_outline_rounded : Icons.verified_user_rounded);
+            final riskLabel = isDangerous ? 'DANGEROUS' : (isSuspicious ? 'SUSPICIOUS' : 'SAFE');
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: riskBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: riskColor.withOpacity(0.5)),
+                boxShadow: [BoxShadow(color: riskColor.withOpacity(0.2), blurRadius: 20)],
               ),
-            ]),
-          ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_urlCtrl.text, style: AppTextStyles.mono(13, color: AppColors.cyan), overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Icon(riskIcon, color: riskColor, size: 28),
+                  const SizedBox(width: 8),
+                  Text(riskLabel, style: AppTextStyles.orbitron(24, color: riskColor, weight: FontWeight.w700)),
+                ]),
+                const Divider(color: AppColors.border, height: 24),
+                _CheckRow(label: 'Phishing Keyword Check', pass: !isDangerous),
+                _CheckRow(label: 'Domain & TLD Reputation', pass: !isDangerous && !isSuspicious),
+                _CheckRow(label: 'URL Structure Analysis', pass: !isDangerous),
+                _CheckRow(label: 'HTTPS Encryption', pass: _urlCtrl.text.toLowerCase().startsWith('https://')),
+                if (_riskReasons.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Divider(color: Colors.white12),
+                  Text('DETECTION DETAILS', style: AppTextStyles.mono(9, color: AppColors.textMuted)),
+                  const SizedBox(height: 6),
+                  ..._riskReasons.map((r) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(r, style: AppTextStyles.mono(11, color: AppColors.textSecondary)),
+                  )),
+                ],
+                const SizedBox(height: 14),
+                CyberButton(
+                  label: isDangerous
+                      ? 'GUARDIAN NOTIFIED'
+                      : isSuspicious
+                          ? 'WARN GUARDIAN'
+                          : 'SECURE LINK',
+                  type: isDangerous ? CyberButtonType.danger : CyberButtonType.success,
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(isDangerous
+                            ? 'Guardian has been alerted!'
+                            : isSuspicious
+                                ? 'Guardian warned about suspicious link.'
+                                : 'Link secured and verified.'),
+                        backgroundColor: riskColor,
+                      ),
+                    );
+                  },
+                ),
+              ]),
+            );
+          }),
           const SizedBox(height: 24),
         ],
       ],

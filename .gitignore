@@ -10,6 +10,14 @@
 .history
 .svn/
 .swiftpm/
+# Environment & Credentials
+.env
+.env.*
+!.env.example
+*.env
+firebase-credentials.json
+backend/firebase-credentials.json
+
 migrate_working_dir/
 
 # IntelliJ related

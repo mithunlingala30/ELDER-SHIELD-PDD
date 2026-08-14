@@ -17,9 +17,6 @@ void main() async {
   final notificationProvider = NotificationProvider();
   await notificationProvider.init();
 
-  // Start background SMS monitoring for instant mobile status bar notifications
-  SmsMonitorService().startMonitoring(notificationProvider);
-
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,

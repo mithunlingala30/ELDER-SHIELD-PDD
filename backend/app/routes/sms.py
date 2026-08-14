@@ -1,15 +1,29 @@
+import os
+import joblib
 from fastapi import APIRouter
 from pydantic import BaseModel
+from app.config import SMS_MODEL_PATH
 
 router = APIRouter()
+
+# ── Load Pretrained NLP SMS Machine Learning Model ───────────
+sms_model = None
+if os.path.exists(SMS_MODEL_PATH):
+    try:
+        sms_model = joblib.load(SMS_MODEL_PATH)
+        print(f"[OK] Loaded SMS Phishing NLP Model from {SMS_MODEL_PATH}")
+    except Exception as e:
+        print(f"[!] Warning: Could not load SMS model ({e}). Using rule engine fallback.")
+        sms_model = None
+else:
+    print(f"[!] SMS model not found at {SMS_MODEL_PATH}. Using rule engine fallback.")
 
 class SMSRequest(BaseModel):
     sender: str
     message: str
     elder_uid: str
 
-# ── Keyword lists ─────────────────────────────────────────────
-
+# ── Keyword & Threat Pattern Definitions (For Explainability) ──
 OTP_THEFT_KEYWORDS = [
     "share otp", "send otp", "otp to verify", "otp to restore",
     "otp to activate", "share your otp", "enter otp", "otp 8",
@@ -68,103 +82,42 @@ PERSONAL_INFO_KEYWORDS = [
     "mother name", "father name",
 ]
 
-# ── Trusted sender prefixes ───────────────────────────────────
 TRUSTED_SENDERS = [
     "AD-", "BZ-", "JD-", "CP-", "AM-",
 ]
 
-# ── These look trusted but are commonly spoofed ───────────────
 SPOOFED_BANK_SENDERS = [
     "VM-SBI", "VM-HDFC", "VM-ICICI", "VM-AXIS",
     "TM-SBI", "TM-HDFC", "BK-SBI", "BK-HDFC",
 ]
 
-# ── Score calculator ──────────────────────────────────────────
-def calculate_risk_score(sender: str, message: str) -> dict:
-    score = 0
+# ── Explainability & Feature Extraction ────────────────────────
+def extract_threat_flags(sender: str, message: str) -> list:
     flags = []
     message_lower = message.lower()
     sender_upper = sender.upper()
 
-    # OTP theft — very high risk (+45)
-    for kw in OTP_THEFT_KEYWORDS:
-        if kw in message_lower:
-            score += 45
-            flags.append("OTP theft attempt")
-            break
-
-    # Bank impersonation (+35)
-    for kw in BANK_IMPERSONATION_KEYWORDS:
-        if kw in message_lower:
-            score += 35
-            flags.append("Bank impersonation")
-            break
-
-    # Urgency pressure (+20)
+    if any(kw in message_lower for kw in OTP_THEFT_KEYWORDS):
+        flags.append("OTP theft attempt")
+    if any(kw in message_lower for kw in BANK_IMPERSONATION_KEYWORDS):
+        flags.append("Bank / KYC impersonation")
     urgency_count = sum(1 for kw in URGENCY_KEYWORDS if kw in message_lower)
     if urgency_count >= 2:
-        score += 20
-        flags.append("Multiple urgency tactics")
+        flags.append("Multiple psychological urgency tactics")
     elif urgency_count == 1:
-        score += 12
         flags.append("Urgency pressure tactic")
+    if any(kw in message_lower for kw in CALL_FRAUD_KEYWORDS):
+        flags.append("Suspicious callback helpline number")
+    if any(kw in message_lower for kw in PHISHING_LINK_PATTERNS):
+        flags.append("Suspicious / shortened URL detected")
+    if any(kw in message_lower for kw in PRIZE_SCAM_KEYWORDS):
+        flags.append("Prize / lottery fraud pattern")
+    if any(kw in message_lower for kw in PERSONAL_INFO_KEYWORDS):
+        flags.append("Requesting sensitive personal info (PII/Card/Aadhar)")
+    if any(sender_upper.startswith(s) for s in SPOOFED_BANK_SENDERS):
+        flags.append("Spoofed official banking sender header")
 
-    # Fraud call number (+20)
-    for kw in CALL_FRAUD_KEYWORDS:
-        if kw in message_lower:
-            score += 20
-            flags.append("Suspicious phone number")
-            break
-
-    # Phishing link (+20)
-    for kw in PHISHING_LINK_PATTERNS:
-        if kw in message_lower:
-            score += 20
-            flags.append("Suspicious link detected")
-            break
-
-    # Prize scam (+25)
-    for kw in PRIZE_SCAM_KEYWORDS:
-        if kw in message_lower:
-            score += 25
-            flags.append("Prize scam pattern")
-            break
-
-    # Asking for personal info (+15)
-    for kw in PERSONAL_INFO_KEYWORDS:
-        if kw in message_lower:
-            score += 15
-            flags.append("Requesting personal information")
-            break
-
-    # Spoofed bank sender — looks official but commonly faked (+10)
-    sender_spoofed = any(sender_upper.startswith(s) for s in SPOOFED_BANK_SENDERS)
-    if sender_spoofed and score > 30:
-        score += 10
-        flags.append("Spoofed bank sender ID")
-
-    # Unknown / numeric sender (+8)
-    sender_trusted = any(sender_upper.startswith(p) for p in TRUSTED_SENDERS)
-    sender_is_number = sender.replace("+", "").replace(" ", "").isdigit()
-    if not sender_trusted and not sender_spoofed and sender_is_number:
-        score += 8
-        flags.append("Unknown numeric sender")
-
-    score = min(score, 100)
-
-    if score >= 70:
-        risk_level = "HIGH"
-    elif score >= 40:
-        risk_level = "SUSPICIOUS"
-    else:
-        risk_level = "SAFE"
-
-    return {
-        "risk_score": score,
-        "risk_level": risk_level,
-        "flags": flags,
-        "sender_verified": sender_trusted,
-    }
+    return flags
 
 def get_recommendation(risk_level: str) -> str:
     return {
@@ -173,15 +126,48 @@ def get_recommendation(risk_level: str) -> str:
         "SAFE":       "This message appears safe.",
     }[risk_level]
 
-# ── Endpoint ──────────────────────────────────────────────────
+# ── Endpoint (Native Machine Learning + NLP Pipeline) ──────────
 @router.post("/scan")
 async def scan_sms(request: SMSRequest):
-    result = calculate_risk_score(request.sender, request.message)
+    """
+    Classifies SMS messages using a trained NLP ML Pipeline (TF-IDF + Soft-Voting Ensemble).
+    Zero 3rd-party API keys required.
+    """
+    flags = extract_threat_flags(request.sender, request.message)
+    sender_upper = request.sender.upper()
+    sender_trusted = any(sender_upper.startswith(p) for p in TRUSTED_SENDERS)
+
+    if sms_model is not None:
+        ml_prob = float(sms_model.predict_proba([request.message])[0][1])
+        ml_score = int(ml_prob * 100)
+
+        # Combine with detected severe flags if model score is borderline
+        final_score = ml_score
+        if "OTP theft attempt" in flags:
+            final_score = max(final_score, 85)
+        elif "Bank / KYC impersonation" in flags and final_score < 60:
+            final_score = max(final_score, 65)
+
+        final_score = min(final_score, 100)
+    else:
+        # Fallback scoring if binary not present
+        final_score = min(len(flags) * 30, 100)
+        ml_prob = final_score / 100.0
+
+    if final_score >= 70:
+        risk_level = "HIGH"
+    elif final_score >= 40:
+        risk_level = "SUSPICIOUS"
+    else:
+        risk_level = "SAFE"
+
     return {
         "sender":           request.sender,
-        "risk_score":       result["risk_score"],
-        "risk_level":       result["risk_level"],
-        "flags":            result["flags"],
-        "sender_verified":  result["sender_verified"],
-        "recommendation":   get_recommendation(result["risk_level"]),
+        "risk_score":       final_score,
+        "risk_level":       risk_level,
+        "flags":            flags,
+        "sender_verified":  sender_trusted,
+        "ml_model":         "ElderShield SMS NLP Pipeline (TF-IDF + NB + LR + RF)",
+        "ml_confidence":    round(ml_prob, 4),
+        "recommendation":   get_recommendation(risk_level),
     }

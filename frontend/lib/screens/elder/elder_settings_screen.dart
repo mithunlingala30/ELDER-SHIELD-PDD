@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/sms_monitor_service.dart';
 import '../auth/role_selection_screen.dart';
 import '../shared/extra_screens.dart';
 
@@ -17,6 +19,25 @@ class ElderSettingsScreen extends StatefulWidget {
 }
 
 class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
+  bool _isSyncEnabled = false;
+  bool _loadingSync = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSyncStatus();
+  }
+
+  Future<void> _loadSyncStatus() async {
+    if (!mounted) return;
+    final enabled = await SmsMonitorService().isSyncEnabled();
+    if (mounted) {
+      setState(() {
+        _isSyncEnabled = enabled;
+        _loadingSync = false;
+      });
+    }
+  }
 
 
   void _showEditProfileDialog(BuildContext context, String currentName, String currentPhone) {
@@ -189,9 +210,10 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
             String referralCode = "";
             int guardianCount = 0;
             if (snapshot.hasData && snapshot.data!.exists) {
-              name = snapshot.data!.get('name') ?? "User";
-              phone = snapshot.data!.get('phone') ?? "+91 00000 00000";
-              try { referralCode = snapshot.data!.get('referralCode') ?? ""; } catch (_) {}
+              final uData = snapshot.data!.data() as Map<String, dynamic>?;
+              name = uData?['name'] as String? ?? "User";
+              phone = uData?['phone'] as String? ?? "+91 00000 00000";
+              referralCode = uData?['referralCode'] as String? ?? "";
             }
 
             // Live count of guardians watching this elder
@@ -377,6 +399,158 @@ class _ElderSettingsScreenState extends State<ElderSettingsScreen> {
                           ]),
                         ]),
                       ),
+                      const SizedBox(height: 24),
+
+                      // ── SMS Monitoring & Sync Section ───────────────────
+                      _SectionHeader(title: 'SMS MONITORING & SYNC', icon: Icons.sync_rounded, color: AppColors.primary),
+                      const SizedBox(height: 10),
+                      _StyledCard(children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: (_isSyncEnabled ? AppColors.success : AppColors.amber).withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  _isSyncEnabled ? Icons.sync_rounded : Icons.sync_disabled_rounded,
+                                  color: _isSyncEnabled ? AppColors.success : AppColors.amber,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Sync SMS with Guardian', style: AppTextStyles.body(15, weight: FontWeight.w600)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      kIsWeb
+                                          ? 'Web Mode: Reads alerts directly from vault'
+                                          : (_isSyncEnabled
+                                              ? 'Active: Threat alerts are shared with guardians'
+                                              : 'Paused: SMS messages are not being synced'),
+                                      style: AppTextStyles.mono(11, color: _isSyncEnabled ? AppColors.success : AppColors.textMuted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (!kIsWeb)
+                                Switch(
+                                  value: _isSyncEnabled,
+                                  activeColor: AppColors.primary,
+                                  activeTrackColor: AppColors.primary.withOpacity(0.4),
+                                  inactiveThumbColor: AppColors.textMuted,
+                                  inactiveTrackColor: AppColors.bg5,
+                                  onChanged: (val) async {
+                                    if (val) {
+                                      final notifProvider = Provider.of<NotificationProvider>(context, listen: false);
+                                      final success = await SmsMonitorService().requestAndEnable(notifProvider);
+                                      if (success) {
+                                        setState(() => _isSyncEnabled = true);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('SMS sync enabled! Your messages are now protected and synced.'),
+                                              backgroundColor: AppColors.success,
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                      } else {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('SMS permission is required to enable syncing.'),
+                                              backgroundColor: AppColors.error,
+                                              behavior: SnackBarBehavior.floating,
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    } else {
+                                      await SmsMonitorService().disableSync();
+                                      setState(() => _isSyncEnabled = false);
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('SMS syncing stopped. Guardians will not receive new alerts.'),
+                                            backgroundColor: AppColors.amber,
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (!kIsWeb) ...[
+                          const Divider(height: 1, color: AppColors.border, indent: 56, endIndent: 16),
+                          if (_isSyncEnabled)
+                            _IconArrowItem(
+                              icon: Icons.pause_circle_outline_rounded,
+                              iconColor: AppColors.amber,
+                              label: 'Stop Syncing Messages',
+                              subtitle: 'Pause live SMS forwarding to guardians',
+                              value: 'STOP',
+                              valueColor: AppColors.amber,
+                              onTap: () async {
+                                await SmsMonitorService().disableSync();
+                                setState(() => _isSyncEnabled = false);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('SMS syncing stopped.'),
+                                      backgroundColor: AppColors.amber,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
+                            )
+                          else
+                            _IconArrowItem(
+                              icon: Icons.cloud_upload_rounded,
+                              iconColor: AppColors.success,
+                              label: 'Allow Access & Sync All SMS',
+                              subtitle: 'Scan & upload device SMS to guardian vault',
+                              value: 'SYNC NOW',
+                              valueColor: AppColors.success,
+                              onTap: () async {
+                                final notifProvider = Provider.of<NotificationProvider>(context, listen: false);
+                                final success = await SmsMonitorService().requestAndEnable(notifProvider);
+                                if (success) {
+                                  setState(() => _isSyncEnabled = true);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('All device SMS synced to guardian vault!'),
+                                        backgroundColor: AppColors.success,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                } else {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('SMS permission is required to sync messages.'),
+                                        backgroundColor: AppColors.error,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                        ],
+                      ]),
                       const SizedBox(height: 24),
 
                       // ── Guardian Section ────────────────────────────────
@@ -775,7 +949,9 @@ class _GuardiansBottomSheet extends StatelessWidget {
                           itemCount: guardians.length,
                           separatorBuilder: (_, __) => const SizedBox(height: 12),
                           itemBuilder: (_, i) {
-                            final data = guardians[i].data() as Map<String, dynamic>;
+                            final guardianDoc = guardians[i];
+                            final guardianUid = guardianDoc.id;
+                            final data = guardianDoc.data() as Map<String, dynamic>;
                             final gName = data['name'] as String? ?? 'Guardian';
                             final gPhone = data['phone'] as String? ?? '';
                             final gEmail = data['email'] as String? ?? '';
@@ -903,14 +1079,44 @@ class _GuardiansBottomSheet extends StatelessWidget {
                                     ),
                                   ),
 
-                                  // ── Shield icon ──
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: color.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(Icons.shield_rounded, color: color, size: 22),
+                                  // ── Actions: Shield & Unlink ──
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: color.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Icon(Icons.shield_rounded, color: color, size: 18),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      InkWell(
+                                        onTap: () => _confirmUnlink(context, elderId, guardianUid, gName),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.error.withOpacity(0.12),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: AppColors.error.withOpacity(0.4)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(Icons.link_off_rounded, size: 12, color: AppColors.error),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'UNLINK',
+                                                style: AppTextStyles.mono(10, color: AppColors.error, weight: FontWeight.bold),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -925,7 +1131,92 @@ class _GuardiansBottomSheet extends StatelessWidget {
       },
     );
   }
+
+  Future<void> _confirmUnlink(
+    BuildContext context,
+    String elderId,
+    String guardianUid,
+    String guardianName,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.bg3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: AppColors.error.withOpacity(0.4)),
+        ),
+        title: Row(
+          children: [
+            const Icon(Icons.link_off_rounded, color: AppColors.error, size: 22),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'UNLINK GUARDIAN',
+                style: AppTextStyles.orbitron(15, color: AppColors.error, weight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to unlink $guardianName?\n\nThey will immediately lose access and will NOT be able to view your messages, alerts, or activity logs.',
+          style: AppTextStyles.body(13, color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('CANCEL', style: AppTextStyles.mono(12, color: AppColors.textMuted)),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.link_off_rounded, size: 14, color: Colors.white),
+            label: Text('UNLINK', style: AppTextStyles.orbitron(12, color: Colors.white, weight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await AuthService().unlinkGuardian(elderUid: elderId, guardianUid: guardianUid);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.bg2,
+              behavior: SnackBarBehavior.floating,
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Unlinked $guardianName. They can no longer see your messages.',
+                      style: AppTextStyles.body(12, color: AppColors.textWhite),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.error,
+              content: Text('Failed to unlink guardian: $e'),
+            ),
+          );
+        }
+      }
+    }
+  }
 }
+
 
 
 class _EmptyGuardians extends StatelessWidget {

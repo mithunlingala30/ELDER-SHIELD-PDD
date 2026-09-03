@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class SmsService {
-  // Replace with your backend URL after deployment
-  static const String _baseUrl = 'https://elder-api.onrender.com/';
+  // Live Render backend URL for predictions and ML scanning
+  static const String _baseUrl = 'https://my-backend-s9nw.onrender.com';
 
   /// Calculates a deterministic risk score (0–100) for a given SMS message.
   /// Mirrors the backend sms.py scoring exactly so mobile and web always show the same score.

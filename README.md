@@ -416,5 +416,3 @@ Built with ❤️ for the **Hackathon 2026** to empower seniors and bring peace 
 ⭐ *If you find this project impactful, please consider giving it a star on GitHub!* ⭐
 
 </div>
-
-[![Starred on StarSwap](https://www.fenriryt.me/badge/mithunlingala30)](https://www.fenriryt.me/u/mithunlingala30?ref=badge)
